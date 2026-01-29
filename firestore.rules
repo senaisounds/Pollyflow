@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // User Profiles: Users can read/write their own profile
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      // Subcollection for daily quest logs
+      match /quest_logs/{logId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+    
+    // Projects: Users can only read/write projects where they are the owner
+    match /projects/{projectId} {
+      allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Ideas: Users can only read/write ideas where they are the owner
+    match /ideas/{ideaId} {
+      allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+    
+    // Community Circles: Public read, write restricted (admins or joining logic)
+    match /circles/{circleId} {
+      allow read: if request.auth != null;
+      allow write: if false; // Only admin can create circles via console for now
+    }
+    
+    // Wins: Users can only read/write their own wins
+    match /wins/{winId} {
+      allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+  }
+}
+

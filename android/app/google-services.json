@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "847172345116",
+    "project_id": "pollyflow-38330",
+    "storage_bucket": "pollyflow-38330.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:847172345116:android:517e2917b6749e7eabaed9",
+        "android_client_info": {
+          "package_name": "com.polyflow.polyflow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDDKsbNv5icJMFlURErDJmOx_jsfLFbCVo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
