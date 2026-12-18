@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "echo \"skip npm install\"",
+  "buildCommand": "git clone -q -b 3.29.2 --depth 1 https://github.com/flutter/flutter.git /tmp/flutter && /tmp/flutter/bin/flutter config --no-analytics && /tmp/flutter/bin/flutter pub get && /tmp/flutter/bin/flutter build web --release",
+  "outputDirectory": "build/web",
+  "framework": null,
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
