@@ -520,13 +520,20 @@ class _QuestsScreenState extends State<QuestsScreen> {
             newHour += 1;
             snappedMinute = 0;
           }
-          newHour = newHour.clamp(0, 23);
+          // Stay at end-of-day rather than wrapping hour then clamping to 23:00.
+          if (newHour > 23) {
+            newHour = 23;
+            snappedMinute = 55;
+          } else if (newHour < 0) {
+            newHour = 0;
+            snappedMinute = 0;
+          }
           final newStartTime = DateTime(
             block.startTime.year,
             block.startTime.month,
             block.startTime.day,
             newHour,
-            snappedMinute.clamp(0, 55),
+            snappedMinute,
           );
           if (newStartTime != block.startTime) {
             final duration = block.endTime.difference(block.startTime);

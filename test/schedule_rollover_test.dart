@@ -162,5 +162,9 @@ void main() {
     expect(created, isEmpty);
     expect(hive.timeBlocksBox.get('race')!.isCompleted, isTrue);
     expect(hive.timeBlocksBox.get('race')!.hasRolledOver, isFalse);
+    expect(
+      hive.timeBlocksBox.values.where((b) => b.rolledFromId == 'race'),
+      isEmpty,
+    );
   });
 }

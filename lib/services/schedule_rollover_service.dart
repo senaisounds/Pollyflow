@@ -76,14 +76,26 @@ class ScheduleRolloverService {
         hasRolledOver: true,
       );
 
+      // Final race check: if the user finished the source while we computed
+      // the slot, do not leave an orphan carried copy on the schedule.
+      final sourceBeforeWrite = _hive.timeBlocksBox.get(live.id) ?? live;
+      if (!sourceBeforeWrite.shouldConsiderForRollover ||
+          sourceBeforeWrite.isCompleted ||
+          sourceBeforeWrite.isDismissed) {
+        continue;
+      }
+
       await _hive.updateTimeBlock(rolled);
 
       final sourceLatest = _hive.timeBlocksBox.get(live.id) ?? live;
-      if (!sourceLatest.isCompleted && !sourceLatest.isDismissed) {
-        await _hive.updateTimeBlock(
-          sourceLatest.copyWith(hasRolledOver: true),
-        );
+      if (sourceLatest.isCompleted || sourceLatest.isDismissed) {
+        await _hive.deleteTimeBlock(rolled.id);
+        continue;
       }
+
+      await _hive.updateTimeBlock(
+        sourceLatest.copyWith(hasRolledOver: true),
+      );
 
       occupied.add(_Interval(rolled.startTime, rolled.endTime));
       rolledIds.add(live.id);

@@ -120,15 +120,12 @@ class HourBoxTile extends StatelessWidget {
                         ),
                       ),
                       if (compact && block.isCarriedOver)
-                        GestureDetector(
-                          onTap: onDismissRollover,
-                          child: const Padding(
-                            padding: EdgeInsets.only(left: 4),
-                            child: Icon(
-                              Icons.redo_rounded,
-                              size: 12,
-                              color: LiquidGlassTokens.carriedPill,
-                            ),
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: Icon(
+                            Icons.redo_rounded,
+                            size: 12,
+                            color: LiquidGlassTokens.carriedPill,
                           ),
                         ),
                       if (isEditMode)
