@@ -512,15 +512,20 @@ class _QuestsScreenState extends State<QuestsScreen> {
         onVerticalDragUpdate: (details) {
           if (_draggingBlockId != block.id) return;
           final newOffset = startOffset + details.delta.dy;
-          final newHour = (newOffset / _hourHeight).floor();
+          var newHour = (newOffset / _hourHeight).floor();
           final newMinute =
               ((newOffset % _hourHeight) / _hourHeight * 60).round();
-          final snappedMinute = (newMinute / 5).round() * 5;
+          var snappedMinute = (newMinute / 5).round() * 5;
+          if (snappedMinute >= 60) {
+            newHour += 1;
+            snappedMinute = 0;
+          }
+          newHour = newHour.clamp(0, 23);
           final newStartTime = DateTime(
             block.startTime.year,
             block.startTime.month,
             block.startTime.day,
-            newHour.clamp(0, 23),
+            newHour,
             snappedMinute.clamp(0, 55),
           );
           if (newStartTime != block.startTime) {
@@ -560,143 +565,162 @@ class _QuestsScreenState extends State<QuestsScreen> {
               builder: (context, Box<DailyTemplate> box, _) {
                 final templates = box.values.toList()
                   ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.white24,
-                          borderRadius: BorderRadius.circular(99),
+                final maxHeight =
+                    MediaQuery.of(context).size.height * 0.72;
+                return ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.white24,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
                         ),
                       ),
-                    ),
-                    const Text(
-                      'Daily Templates',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                      const Text(
+                        'Daily Templates',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'One-tap apply a calm ADHD-friendly day structure.',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.55),
-                        fontSize: 13,
+                      const SizedBox(height: 6),
+                      Text(
+                        'One-tap apply a calm ADHD-friendly day structure.',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.55),
+                          fontSize: 13,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    ...templates.map((t) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: LiquidGlassSurface(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          onTap: () async {
-                            Navigator.pop(context);
-                            await hive.applyTemplateToDay(t, _selectedDate);
-                            HapticService.success();
-                            if (mounted) {
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Applied “${t.name}”'),
-                                  backgroundColor: LiquidGlassTokens.mist,
+                      const SizedBox(height: 16),
+                      Flexible(
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: templates.length,
+                          itemBuilder: (context, index) {
+                            final t = templates[index];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: LiquidGlassSurface(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
                                 ),
-                              );
-                            }
-                          },
-                          child: Row(
-                            children: [
-                              const Icon(Icons.view_day_outlined,
-                                  color: LiquidGlassTokens.accent, size: 20),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                onTap: () async {
+                                  Navigator.pop(context);
+                                  await hive.applyTemplateToDay(
+                                      t, _selectedDate);
+                                  HapticService.success();
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(this.context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text('Applied “${t.name}”'),
+                                        backgroundColor:
+                                            LiquidGlassTokens.mist,
+                                      ),
+                                    );
+                                  }
+                                },
+                                child: Row(
                                   children: [
-                                    Text(
-                                      t.name,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
+                                    const Icon(Icons.view_day_outlined,
+                                        color: LiquidGlassTokens.accent,
+                                        size: 20),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            t.name,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${t.slots.length} boxes',
+                                            style: TextStyle(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.45),
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    Text(
-                                      '${t.slots.length} boxes',
-                                      style: TextStyle(
-                                        color:
-                                            Colors.white.withValues(alpha: 0.45),
-                                        fontSize: 11,
-                                      ),
+                                    IconButton(
+                                      tooltip: 'Edit',
+                                      icon: const Icon(Icons.edit_outlined,
+                                          color: Colors.white54, size: 18),
+                                      onPressed: () {
+                                        Navigator.pop(context);
+                                        _showTemplateEditor(t);
+                                      },
                                     ),
+                                    const Icon(Icons.chevron_right,
+                                        color: Colors.white38),
                                   ],
                                 ),
                               ),
-                              IconButton(
-                                tooltip: 'Edit',
-                                icon: const Icon(Icons.edit_outlined,
-                                    color: Colors.white54, size: 18),
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  _showTemplateEditor(t);
-                                },
-                              ),
-                              const Icon(Icons.chevron_right,
-                                  color: Colors.white38),
-                            ],
-                          ),
+                            );
+                          },
                         ),
-                      );
-                    }),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: LiquidGlassButton(
-                            label: 'Save today as template',
-                            style: LiquidGlassButtonStyle.glass,
-                            icon: Icons.save_alt_rounded,
-                            expand: true,
-                            onPressed: () async {
-                              Navigator.pop(context);
-                              final name =
-                                  await _promptText('Template name', 'My Day');
-                              if (name == null || name.trim().isEmpty) return;
-                              await hive.saveDayAsTemplate(
-                                name: name.trim(),
-                                day: _selectedDate,
-                              );
-                              HapticService.success();
-                            },
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: LiquidGlassButton(
+                              label: 'Save today as template',
+                              style: LiquidGlassButtonStyle.glass,
+                              icon: Icons.save_alt_rounded,
+                              expand: true,
+                              onPressed: () async {
+                                Navigator.pop(context);
+                                final name = await _promptText(
+                                    'Template name', 'My Day');
+                                if (name == null || name.trim().isEmpty) {
+                                  return;
+                                }
+                                await hive.saveDayAsTemplate(
+                                  name: name.trim(),
+                                  day: _selectedDate,
+                                );
+                                HapticService.success();
+                              },
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    LiquidGlassButton(
-                      label: 'New blank template',
-                      style: LiquidGlassButtonStyle.ghost,
-                      icon: Icons.add,
-                      onPressed: () {
-                        Navigator.pop(context);
-                        _showTemplateEditor(
-                          DailyTemplate(
-                            id: const Uuid().v4(),
-                            name: 'New Template',
-                            slots: const [],
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      LiquidGlassButton(
+                        label: 'New blank template',
+                        style: LiquidGlassButtonStyle.ghost,
+                        icon: Icons.add,
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _showTemplateEditor(
+                            DailyTemplate(
+                              id: const Uuid().v4(),
+                              name: 'New Template',
+                              slots: const [],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 );
               },
             ),
@@ -742,7 +766,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
   void _showTemplateEditor(DailyTemplate template) {
     final hive = Provider.of<HiveService>(context, listen: false);
-    var name = template.name;
+    final nameController = TextEditingController(text: template.name);
     final slots = List<TemplateSlot>.from(template.slots);
 
     showModalBottomSheet(
@@ -774,7 +798,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         style: const TextStyle(color: Colors.white),
-                        controller: TextEditingController(text: name),
+                        controller: nameController,
                         decoration: InputDecoration(
                           labelText: 'Name',
                           labelStyle: const TextStyle(color: Colors.white54),
@@ -785,7 +809,6 @@ class _QuestsScreenState extends State<QuestsScreen> {
                             borderSide: BorderSide.none,
                           ),
                         ),
-                        onChanged: (v) => name = v,
                       ),
                       const SizedBox(height: 12),
                       Expanded(
@@ -856,11 +879,10 @@ class _QuestsScreenState extends State<QuestsScreen> {
                           LiquidGlassButton(
                             label: 'Save template',
                             onPressed: () async {
+                              final name = nameController.text.trim();
                               await hive.saveTemplate(
                                 template.copyWith(
-                                  name: name.trim().isEmpty
-                                      ? template.name
-                                      : name.trim(),
+                                  name: name.isEmpty ? template.name : name,
                                   slots: slots,
                                   updatedAt: DateTime.now(),
                                 ),
@@ -1213,12 +1235,14 @@ class _QuestsScreenState extends State<QuestsScreen> {
     final hiveService = Provider.of<HiveService>(context, listen: false);
     final projects = hiveService.projectsBox.values.toList();
 
-    String title = existingBlock?.title ?? '';
+    final titleController =
+        TextEditingController(text: existingBlock?.title ?? '');
+    final reflectionController =
+        TextEditingController(text: existingBlock?.reflectionNote ?? '');
     String? selectedProjectId =
         existingBlock?.projectId ?? (projects.isNotEmpty ? projects.first.id : null);
     String? selectedTodoId = existingBlock?.todoId;
     TimeBlockKind kind = existingBlock?.kind ?? TimeBlockKind.deepWork;
-    String reflection = existingBlock?.reflectionNote ?? '';
     int durationPreset = existingBlock?.durationMinutes ?? kind.defaultMinutes;
 
     TimeOfDay startTime = existingBlock != null
@@ -1288,6 +1312,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                     const SizedBox(height: 16),
                     TextField(
                       style: const TextStyle(color: Colors.white),
+                      controller: titleController,
                       decoration: InputDecoration(
                         hintText: 'What are you boxing?',
                         hintStyle: const TextStyle(color: Colors.white24),
@@ -1298,8 +1323,6 @@ class _QuestsScreenState extends State<QuestsScreen> {
                           borderSide: BorderSide.none,
                         ),
                       ),
-                      onChanged: (v) => title = v,
-                      controller: TextEditingController(text: title),
                     ),
                     const SizedBox(height: 16),
                     const Text('Box kind',
@@ -1395,7 +1418,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                                     selectedTodoId =
                                         isSelected ? null : todo.id;
                                     if (selectedTodoId != null) {
-                                      title = todo.title;
+                                      titleController.text = todo.title;
                                     }
                                   });
                                 },
@@ -1451,7 +1474,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                     TextField(
                       style: const TextStyle(color: Colors.white),
                       maxLines: 2,
-                      controller: TextEditingController(text: reflection),
+                      controller: reflectionController,
                       decoration: InputDecoration(
                         hintText: 'What worked? What felt sticky?',
                         hintStyle: const TextStyle(color: Colors.white24),
@@ -1462,7 +1485,6 @@ class _QuestsScreenState extends State<QuestsScreen> {
                           borderSide: BorderSide.none,
                         ),
                       ),
-                      onChanged: (v) => reflection = v,
                     ),
                     const SizedBox(height: 24),
                     Row(
@@ -1509,6 +1531,9 @@ class _QuestsScreenState extends State<QuestsScreen> {
                               ? 'Create box'
                               : 'Save changes',
                           onPressed: () {
+                            final title = titleController.text.trim();
+                            final reflection =
+                                reflectionController.text.trim();
                             if (title.isEmpty || selectedProjectId == null) {
                               return;
                             }
@@ -1540,9 +1565,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
                               startTime: startDT,
                               endTime: endDT,
                               kind: kind,
-                              reflectionNote: reflection.trim().isEmpty
-                                  ? null
-                                  : reflection.trim(),
+                              reflectionNote:
+                                  reflection.isEmpty ? null : reflection,
                               isCompleted: existingBlock?.isCompleted ?? false,
                               rolledFromId: existingBlock?.rolledFromId,
                               isDismissed: existingBlock?.isDismissed ?? false,

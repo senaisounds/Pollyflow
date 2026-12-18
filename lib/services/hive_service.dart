@@ -373,12 +373,14 @@ class HiveService {
         ? projectsBox.values.first.id
         : 'general';
 
+    final dayKey =
+        '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
     for (final slot in template.slots) {
       final start = DateTime(day.year, day.month, day.day)
           .add(Duration(minutes: slot.startMinuteOfDay));
       final end = start.add(Duration(minutes: slot.durationMinutes));
       final block = TimeBlock(
-        id: '${template.id}_${slot.startMinuteOfDay}_${created.length}',
+        id: '${template.id}_${dayKey}_${slot.startMinuteOfDay}_${created.length}',
         title: slot.title,
         projectId: slot.projectId ?? fallbackProjectId,
         startTime: start,
@@ -400,7 +402,8 @@ class HiveService {
         .where((b) =>
             b.startTime.year == day.year &&
             b.startTime.month == day.month &&
-            b.startTime.day == day.day)
+            b.startTime.day == day.day &&
+            !b.isDismissed)
         .toList()
       ..sort((a, b) => a.startTime.compareTo(b.startTime));
 

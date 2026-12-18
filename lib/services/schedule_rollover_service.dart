@@ -8,6 +8,7 @@ import 'hive_service.dart';
 /// Rules:
 /// - Only unfinished, non-dismissed, non-Free/Break blocks whose end has passed
 /// - Each source box rolls over at most once (`hasRolledOver` + lineage check)
+/// - Carried copies (`rolledFromId != null`) never re-roll
 /// - Prefer later today; otherwise tomorrow at preferred start hour
 class ScheduleRolloverService {
   ScheduleRolloverService(this._hive);
@@ -43,8 +44,14 @@ class ScheduleRolloverService {
 
     final preferredStart = _hive.settings.magicScheduleStartTime;
 
-    for (final source in candidates) {
-      final duration = source.duration;
+    for (final snapshot in candidates) {
+      // Re-read latest so we don't clobber a completion/edit mid-pass.
+      final live = _hive.timeBlocksBox.get(snapshot.id);
+      if (live == null || !live.shouldConsiderForRollover) continue;
+      if (!live.endTime.isBefore(moment)) continue;
+      if (rolledIds.contains(live.id)) continue;
+
+      final duration = live.duration;
       if (duration.inMinutes <= 0) continue;
 
       final slot = _findOpenSlot(
@@ -57,23 +64,32 @@ class ScheduleRolloverService {
 
       final rolled = TimeBlock(
         id: _uuid.v4(),
-        title: source.title,
-        projectId: source.projectId,
-        todoId: source.todoId,
+        title: live.title,
+        projectId: live.projectId,
+        todoId: live.todoId,
         startTime: slot,
         endTime: slot.add(duration),
-        kind: source.kind,
-        reflectionNote: source.reflectionNote,
-        rolledFromId: source.id,
+        kind: live.kind,
+        reflectionNote: live.reflectionNote,
+        rolledFromId: live.id,
+        // Carried copies must not roll again if missed a second time.
+        hasRolledOver: true,
       );
 
       await _hive.updateTimeBlock(rolled);
-      await _hive.updateTimeBlock(source.copyWith(hasRolledOver: true));
+
+      final sourceLatest = _hive.timeBlocksBox.get(live.id) ?? live;
+      if (!sourceLatest.isCompleted && !sourceLatest.isDismissed) {
+        await _hive.updateTimeBlock(
+          sourceLatest.copyWith(hasRolledOver: true),
+        );
+      }
 
       occupied.add(_Interval(rolled.startTime, rolled.endTime));
+      rolledIds.add(live.id);
       created.add(rolled);
       debugPrint(
-        'Rolled over "${source.title}" → ${_fmt(rolled.startTime)}',
+        'Rolled over "${live.title}" → ${_fmt(rolled.startTime)}',
       );
     }
 

@@ -16,6 +16,9 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
 
+  /// Floating glass bar height + breathing room above the home indicator.
+  static const double _navClearance = 96;
+
   final List<Widget> _screens = const [
     HomeScreen(),
     QuestsScreen(),
@@ -52,6 +55,9 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final bottomInset = media.padding.bottom + _navClearance;
+
     return Scaffold(
       backgroundColor: LiquidGlassTokens.voidBlack,
       extendBody: true,
@@ -73,14 +79,20 @@ class _MainScreenState extends State<MainScreen> {
               ),
             ),
           ),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 400),
-            transitionBuilder: (Widget child, Animation<double> animation) {
-              return FadeTransition(opacity: animation, child: child);
-            },
-            child: KeyedSubtree(
-              key: ValueKey(_selectedIndex),
-              child: _screens[_selectedIndex],
+          // Push tab content above the floating glass nav.
+          MediaQuery(
+            data: media.copyWith(
+              padding: media.padding.copyWith(bottom: bottomInset),
+            ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 400),
+              transitionBuilder: (Widget child, Animation<double> animation) {
+                return FadeTransition(opacity: animation, child: child);
+              },
+              child: KeyedSubtree(
+                key: ValueKey(_selectedIndex),
+                child: _screens[_selectedIndex],
+              ),
             ),
           ),
         ],

@@ -69,10 +69,12 @@ class TimeBlock {
 
   bool get isCarriedOver => rolledFromId != null;
 
+  /// Original unfinished boxes only — carried copies never re-roll.
   bool get shouldConsiderForRollover =>
       !isCompleted &&
       !isDismissed &&
       !hasRolledOver &&
+      !isCarriedOver &&
       !kind.excludesRollover;
 
   bool contains(DateTime moment) =>

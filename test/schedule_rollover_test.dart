@@ -122,4 +122,45 @@ void main() {
         await ScheduleRolloverService(hive).processOverdue(now: now);
     expect(created, isEmpty);
   });
+
+  test('carried copies do not roll again', () async {
+    final now = DateTime(2026, 3, 18, 16);
+    await hive.updateTimeBlock(
+      TimeBlock(
+        id: 'carried',
+        title: 'Already carried',
+        projectId: 'p1',
+        startTime: DateTime(2026, 3, 18, 13),
+        endTime: DateTime(2026, 3, 18, 14),
+        kind: TimeBlockKind.deepWork,
+        rolledFromId: 'original',
+      ),
+    );
+    final created =
+        await ScheduleRolloverService(hive).processOverdue(now: now);
+    expect(created, isEmpty);
+  });
+
+  test('does not uncomplete a box finished mid-pass', () async {
+    final now = DateTime(2026, 3, 18, 12);
+    await hive.updateTimeBlock(
+      TimeBlock(
+        id: 'race',
+        title: 'Race',
+        projectId: 'p1',
+        startTime: DateTime(2026, 3, 18, 9),
+        endTime: DateTime(2026, 3, 18, 10),
+        kind: TimeBlockKind.concept,
+      ),
+    );
+    // Simulate user completing after candidate snapshot by completing first.
+    await hive.updateTimeBlock(
+      hive.timeBlocksBox.get('race')!.copyWith(isCompleted: true),
+    );
+    final created =
+        await ScheduleRolloverService(hive).processOverdue(now: now);
+    expect(created, isEmpty);
+    expect(hive.timeBlocksBox.get('race')!.isCompleted, isTrue);
+    expect(hive.timeBlocksBox.get('race')!.hasRolledOver, isFalse);
+  });
 }
