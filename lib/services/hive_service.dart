@@ -13,6 +13,8 @@ import '../models/todo_item.dart';
 import '../models/micro_task.dart';
 import '../models/app_settings.dart';
 import '../models/time_block.dart';
+import '../models/time_block_kind.dart';
+import '../models/daily_template.dart';
 
 class HiveService {
   static Future<void> init() async {
@@ -32,7 +34,10 @@ class HiveService {
       _registerAdapterSafely(BadgeAdapter());
       _registerAdapterSafely(CircleAdapter());
       _registerAdapterSafely(WinsVaultEntryAdapter());
+      _registerAdapterSafely(TimeBlockKindAdapter());
       _registerAdapterSafely(TimeBlockAdapter());
+      _registerAdapterSafely(TemplateSlotAdapter());
+      _registerAdapterSafely(DailyTemplateAdapter());
 
       // Open Boxes
       await _openBoxSafely<Project>('projects');
@@ -43,6 +48,7 @@ class HiveService {
       await _openBoxSafely<WinsVaultEntry>('wins');
       await _openBoxSafely<AppSettings>('settings');
       await _openBoxSafely<TimeBlock>('time_blocks');
+      await _openBoxSafely<DailyTemplate>('daily_templates');
     } catch (e) {
       debugPrint('Hive Initialization Fatal Error: $e');
       rethrow; // Rethrow so main.dart knows initialization failed
@@ -81,6 +87,8 @@ class HiveService {
   Box<WinsVaultEntry> get winsBox => _getBoxSafely<WinsVaultEntry>('wins');
   Box<AppSettings> get settingsBox => _getBoxSafely<AppSettings>('settings');
   Box<TimeBlock> get timeBlocksBox => _getBoxSafely<TimeBlock>('time_blocks');
+  Box<DailyTemplate> get templatesBox =>
+      _getBoxSafely<DailyTemplate>('daily_templates');
 
   Box<T> _getBoxSafely<T>(String boxName) {
     if (!Hive.isBoxOpen(boxName)) {
@@ -302,9 +310,15 @@ class HiveService {
   Future<void> updateTimeBlock(TimeBlock block) async {
     try {
       await timeBlocksBox.put(block.id, block);
-      await NotificationService().scheduleTimeBlockNotification(block);
     } catch (e) {
       debugPrint('Error updating time block: $e');
+      return;
+    }
+    try {
+      await NotificationService().scheduleTimeBlockNotification(block);
+    } catch (e) {
+      // Notifications are best-effort (often unavailable in tests / web).
+      debugPrint('Time block notification skipped: $e');
     }
   }
 
@@ -317,6 +331,102 @@ class HiveService {
     }
   }
 
+  // Daily templates
+  Future<void> saveTemplate(DailyTemplate template) async {
+    try {
+      await templatesBox.put(template.id, template);
+    } catch (e) {
+      debugPrint('Error saving template: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> deleteTemplate(String id) async {
+    try {
+      await templatesBox.delete(id);
+    } catch (e) {
+      debugPrint('Error deleting template: $e');
+    }
+  }
+
+  /// One-tap apply: materialize template slots onto [day], replacing that day's blocks.
+  Future<List<TimeBlock>> applyTemplateToDay(
+    DailyTemplate template,
+    DateTime day, {
+    bool clearExisting = true,
+  }) async {
+    final created = <TimeBlock>[];
+    if (clearExisting) {
+      final toRemove = timeBlocksBox.values
+          .where((b) =>
+              b.startTime.year == day.year &&
+              b.startTime.month == day.month &&
+              b.startTime.day == day.day)
+          .map((b) => b.id)
+          .toList();
+      for (final id in toRemove) {
+        await deleteTimeBlock(id);
+      }
+    }
+
+    final fallbackProjectId = projectsBox.values.isNotEmpty
+        ? projectsBox.values.first.id
+        : 'general';
+
+    final dayKey =
+        '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    for (final slot in template.slots) {
+      final start = DateTime(day.year, day.month, day.day)
+          .add(Duration(minutes: slot.startMinuteOfDay));
+      final end = start.add(Duration(minutes: slot.durationMinutes));
+      final block = TimeBlock(
+        id: '${template.id}_${dayKey}_${slot.startMinuteOfDay}_${created.length}',
+        title: slot.title,
+        projectId: slot.projectId ?? fallbackProjectId,
+        startTime: start,
+        endTime: end,
+        kind: slot.kind,
+      );
+      await updateTimeBlock(block);
+      created.add(block);
+    }
+    return created;
+  }
+
+  /// Snapshot the selected day's blocks into a reusable daily template.
+  Future<DailyTemplate> saveDayAsTemplate({
+    required String name,
+    required DateTime day,
+  }) async {
+    final blocks = timeBlocksBox.values
+        .where((b) =>
+            b.startTime.year == day.year &&
+            b.startTime.month == day.month &&
+            b.startTime.day == day.day &&
+            !b.isDismissed)
+        .toList()
+      ..sort((a, b) => a.startTime.compareTo(b.startTime));
+
+    final slots = blocks.map((b) {
+      final startMinute = b.startTime.hour * 60 + b.startTime.minute;
+      return TemplateSlot(
+        title: b.title,
+        startMinuteOfDay: startMinute,
+        durationMinutes: b.durationMinutes.clamp(5, 12 * 60),
+        kind: b.kind,
+        projectId: b.projectId,
+      );
+    }).toList();
+
+    final template = DailyTemplate(
+      id: 'tpl_${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      slots: slots,
+    );
+    await saveTemplate(template);
+    return template;
+  }
+
   // Helper to get current profile
   UserProfile? get currentUserProfile => userBox.get('current_user');
 
@@ -326,6 +436,7 @@ class HiveService {
       await ideasBox.clear();
       await winsBox.clear();
       await timeBlocksBox.clear();
+      await templatesBox.clear();
       await userBox.clear();
       // We don't clear settings because that has things like 'hasSeenOnboarding'
       // and we want to keep the user's preferred theme etc.

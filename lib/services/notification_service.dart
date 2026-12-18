@@ -78,7 +78,9 @@ class NotificationService {
   }
 
   Future<void> scheduleTimeBlockNotification(TimeBlock block) async {
-    if (block.isCompleted || block.startTime.isBefore(DateTime.now())) {
+    if (block.isCompleted ||
+        block.isDismissed ||
+        block.startTime.isBefore(DateTime.now())) {
       await cancelNotification(block.id.hashCode);
       return;
     }

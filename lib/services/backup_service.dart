@@ -9,6 +9,7 @@ import '../models/project.dart';
 import '../models/idea_note.dart';
 import '../models/wins_vault_entry.dart';
 import '../models/time_block.dart';
+import '../models/daily_template.dart';
 import '../models/app_settings.dart';
 import '../models/user_profile.dart';
 
@@ -24,6 +25,8 @@ class BackupService {
         'ideas': _hiveService.ideasBox.values.map((i) => i.toJson()).toList(),
         'wins': _hiveService.winsBox.values.map((w) => w.toJson()).toList(),
         'time_blocks': _hiveService.timeBlocksBox.values.map((t) => t.toJson()).toList(),
+        'daily_templates':
+            _hiveService.templatesBox.values.map((t) => t.toJson()).toList(),
         'settings': _hiveService.settings.toJson(),
         'profile': _hiveService.currentUserProfile?.toJson(),
       };
@@ -90,6 +93,14 @@ class BackupService {
         for (var t in backupData['time_blocks']) {
           final block = TimeBlock.fromJson(Map<String, dynamic>.from(t));
           await _hiveService.timeBlocksBox.put(block.id, block);
+        }
+      }
+
+      if (backupData['daily_templates'] != null) {
+        await _hiveService.templatesBox.clear();
+        for (var t in backupData['daily_templates']) {
+          final template = DailyTemplate.fromJson(Map<String, dynamic>.from(t));
+          await _hiveService.templatesBox.put(template.id, template);
         }
       }
 
