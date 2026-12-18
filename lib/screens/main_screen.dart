@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../theme/liquid_glass_tokens.dart';
+import '../widgets/liquid_glass/liquid_glass_nav_bar.dart';
 import 'home_screen.dart';
 import 'quests_screen.dart';
 import 'vault_screen.dart';
@@ -21,52 +23,73 @@ class _MainScreenState extends State<MainScreen> {
     InspirationScreen(),
   ];
 
+  static const _destinations = [
+    LiquidGlassNavDestination(
+      icon: Icons.bubble_chart_outlined,
+      selectedIcon: Icons.bubble_chart,
+      label: 'Home',
+    ),
+    LiquidGlassNavDestination(
+      icon: Icons.view_timeline_outlined,
+      selectedIcon: Icons.view_timeline,
+      label: 'Schedule',
+    ),
+    LiquidGlassNavDestination(
+      icon: Icons.inventory_2_outlined,
+      selectedIcon: Icons.inventory_2,
+      label: 'Vault',
+    ),
+    LiquidGlassNavDestination(
+      icon: Icons.lightbulb_outline,
+      selectedIcon: Icons.lightbulb,
+      label: 'Inspire',
+    ),
+  ];
+
   void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
+    setState(() => _selectedIndex = index);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 400),
-        transitionBuilder: (Widget child, Animation<double> animation) {
-          return FadeTransition(opacity: animation, child: child);
-        },
-        child: KeyedSubtree(
-          key: ValueKey(_selectedIndex),
-          child: _screens[_selectedIndex],
-        ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _onItemTapped,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.bubble_chart_outlined),
-            selectedIcon: Icon(Icons.bubble_chart),
-            label: 'Home',
+      backgroundColor: LiquidGlassTokens.voidBlack,
+      extendBody: true,
+      body: Stack(
+        children: [
+          // Soft atmospheric wash behind every tab
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF141821),
+                    LiquidGlassTokens.voidBlack,
+                    Color(0xFF0D1218),
+                  ],
+                ),
+              ),
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.emoji_events_outlined),
-            selectedIcon: Icon(Icons.emoji_events),
-            label: 'Quests',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2),
-            label: 'Vault',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.lightbulb_outline),
-            selectedIcon: Icon(Icons.lightbulb),
-            label: 'Inspire',
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 400),
+            transitionBuilder: (Widget child, Animation<double> animation) {
+              return FadeTransition(opacity: animation, child: child);
+            },
+            child: KeyedSubtree(
+              key: ValueKey(_selectedIndex),
+              child: _screens[_selectedIndex],
+            ),
           ),
         ],
+      ),
+      bottomNavigationBar: LiquidGlassNavBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: _onItemTapped,
+        destinations: _destinations,
       ),
     );
   }
 }
-

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/haptic_service.dart';
+import '../theme/liquid_glass_tokens.dart';
 import '../widgets/brand_logo.dart';
-import 'dart:ui';
+import '../widgets/liquid_glass/liquid_glass_card.dart';
+import '../widgets/liquid_glass/liquid_glass_button.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -82,81 +84,60 @@ class _AuthScreenState extends State<AuthScreen> {
                   const BrandLogo(size: 60),
                   const SizedBox(height: 48),
                   
-                  // Glass Card
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                      child: Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                  LiquidGlassCard(
+                    animateIn: true,
+                    tint: LiquidGlassTokens.accent,
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        Text(
+                          _isLogin ? 'Welcome Back' : 'Join Polyflow',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                        child: Column(
-                          children: [
-                            Text(
-                              _isLogin ? 'Welcome Back' : 'Join Polyflow',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-                            _buildTextField(_emailController, 'Email', Icons.email_outlined),
-                            const SizedBox(height: 16),
-                            _buildTextField(_passwordController, 'Password', Icons.lock_outline, obscure: true),
-                            const SizedBox(height: 24),
-                            
-                            if (_isLoading)
-                              const CircularProgressIndicator(color: Colors.purpleAccent)
-                            else
-                              SizedBox(
-                                width: double.infinity,
-                                child: ElevatedButton(
-                                  onPressed: _submit,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.purpleAccent,
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 16),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  ),
-                                  child: Text(_isLogin ? 'SIGN IN' : 'CREATE ACCOUNT'),
-                                ),
-                              ),
-                            
-                            const SizedBox(height: 12),
-                            if (!_isLoading && _isLogin)
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton(
-                                  onPressed: _continueAsGuest,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.tealAccent,
-                                    side: BorderSide(color: Colors.tealAccent.withValues(alpha: 0.5)),
-                                    padding: const EdgeInsets.symmetric(vertical: 16),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  ),
-                                  child: const Text('TRY AS GUEST', style: TextStyle(fontWeight: FontWeight.bold)),
-                                ),
-                              ),
-                            
-                            const SizedBox(height: 16),
-                            TextButton(
-                              onPressed: () {
-                                HapticService.selection();
-                                setState(() => _isLogin = !_isLogin);
-                              },
-                              child: Text(
-                                _isLogin ? 'Need an account? Sign Up' : 'Already have an account? Sign In',
-                                style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: 24),
+                        _buildTextField(
+                            _emailController, 'Email', Icons.email_outlined),
+                        const SizedBox(height: 16),
+                        _buildTextField(_passwordController, 'Password',
+                            Icons.lock_outline,
+                            obscure: true),
+                        const SizedBox(height: 24),
+                        if (_isLoading)
+                          const CircularProgressIndicator(
+                              color: LiquidGlassTokens.accent)
+                        else
+                          LiquidGlassButton(
+                            label: _isLogin ? 'Sign in' : 'Create account',
+                            expand: true,
+                            onPressed: _submit,
+                          ),
+                        const SizedBox(height: 12),
+                        if (!_isLoading && _isLogin)
+                          LiquidGlassButton(
+                            label: 'Try as guest',
+                            style: LiquidGlassButtonStyle.glass,
+                            expand: true,
+                            onPressed: _continueAsGuest,
+                          ),
+                        const SizedBox(height: 16),
+                        TextButton(
+                          onPressed: () {
+                            HapticService.selection();
+                            setState(() => _isLogin = !_isLogin);
+                          },
+                          child: Text(
+                            _isLogin
+                                ? 'Need an account? Sign Up'
+                                : 'Already have an account? Sign In',
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.6)),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ],
@@ -176,14 +157,15 @@ class _AuthScreenState extends State<AuthScreen> {
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
-        prefixIcon: Icon(icon, color: Colors.purpleAccent.withValues(alpha: 0.7)),
+        prefixIcon: Icon(icon,
+            color: LiquidGlassTokens.accent.withValues(alpha: 0.7)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.purpleAccent),
+          borderSide: const BorderSide(color: LiquidGlassTokens.accent),
         ),
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.02),

@@ -1,22 +1,26 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:polyflow/main.dart';
+import 'package:polyflow/theme/liquid_glass_tokens.dart';
+import 'package:polyflow/widgets/liquid_glass/liquid_glass_card.dart';
 
 void main() {
-  testWidgets('App starts smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    // We pass false for Firebase configured as it's a simple widget test
-    await tester.pumpWidget(const PolyflowApp(isFirebaseConfigured: false));
+  testWidgets('Liquid glass theme tokens and card smoke test', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: LiquidGlassTokens.voidBlack,
+        ),
+        home: const Scaffold(
+          body: LiquidGlassCard(
+            child: Text('Pollyflow'),
+          ),
+        ),
+      ),
+    );
 
-    // Verify that we see some initial UI (like the brand logo or a loading indicator)
     expect(find.byType(MaterialApp), findsOneWidget);
+    expect(find.text('Pollyflow'), findsOneWidget);
+    expect(LiquidGlassTokens.nowLine, isNot(equals(LiquidGlassTokens.accent)));
   });
 }

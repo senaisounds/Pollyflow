@@ -136,16 +136,17 @@ class PolyflowApp extends StatelessWidget {
             
             final baseDarkTheme = ThemeData(
               brightness: Brightness.dark,
-              scaffoldBackgroundColor: const Color(0xFF121212),
+              scaffoldBackgroundColor: const Color(0xFF0A0B0D),
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(
-                seedColor: Colors.deepPurple,
+                seedColor: const Color(0xFF5EEAD4),
                 brightness: Brightness.dark,
-                secondary: Colors.tealAccent,
+                secondary: const Color(0xFF5EEAD4),
+                surface: const Color(0xFF12141A),
               ),
               navigationBarTheme: NavigationBarThemeData(
-                backgroundColor: const Color(0xFF1E1E1E),
-                indicatorColor: Colors.deepPurple.withValues(alpha: 0.5),
+                backgroundColor: const Color(0xFF1A1D26).withValues(alpha: 0.85),
+                indicatorColor: const Color(0xFF5EEAD4).withValues(alpha: 0.22),
               ),
             );
 
