@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/haptic_service.dart';
 import '../../theme/ambient_glass_mood.dart';
 import '../../theme/liquid_glass_tokens.dart';
+import 'liquid_glass_surface.dart';
 
 class LiquidGlassNavDestination {
   final IconData icon;
@@ -16,8 +17,7 @@ class LiquidGlassNavDestination {
   });
 }
 
-/// Floating translucent glass navigation bar with specular top edge
-/// and springy tactile bounce on selection.
+/// Floating Liquid Glass capsule nav with a sliding refracting pill indicator.
 class LiquidGlassNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
@@ -41,12 +41,11 @@ class LiquidGlassNavBar extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusXl),
             child: BackdropFilter(
-              // Soften blur on web — BackdropFilter is especially costly there.
               filter: kIsWeb
                   ? LiquidGlassTokens.blur
                   : LiquidGlassTokens.blurStrong,
               child: Container(
-                height: 68,
+                height: 72,
                 decoration: BoxDecoration(
                   borderRadius:
                       BorderRadius.circular(LiquidGlassTokens.radiusXl),
@@ -55,7 +54,7 @@ class LiquidGlassNavBar extends StatelessWidget {
                   ),
                   border: Border.all(
                     color: LiquidGlassTokens.glassBorder,
-                    width: 1.1,
+                    width: 1.15,
                   ),
                   boxShadow: LiquidGlassTokens.ambientDepth(
                     glow: mood.accent,
@@ -63,37 +62,91 @@ class LiquidGlassNavBar extends StatelessWidget {
                 ),
                 child: Stack(
                   children: [
+                    // Chromatic rim wash
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(
+                              LiquidGlassTokens.radiusXl,
+                            ),
+                            gradient: LiquidGlassTokens.chromaticEdge(
+                              tint: mood.accent,
+                            ),
+                            backgroundBlendMode: BlendMode.softLight,
+                          ),
+                        ),
+                      ),
+                    ),
                     Positioned(
-                      top: 0,
-                      left: 24,
-                      right: 24,
+                      top: 1,
+                      left: 28,
+                      right: 28,
                       child: Container(
                         height: 1.2,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
                               Colors.transparent,
-                              mood.specularHighlight.withValues(alpha: 0.7),
+                              mood.specularHighlight.withValues(alpha: 0.75),
                               Colors.transparent,
                             ],
                           ),
                         ),
                       ),
                     ),
-                    Row(
-                      children: List.generate(destinations.length, (i) {
-                        return Expanded(
-                          child: _NavItem(
-                            destination: destinations[i],
-                            selected: i == selectedIndex,
-                            accent: mood.accent,
-                            onTap: () {
-                              HapticService.selection();
-                              onDestinationSelected(i);
-                            },
-                          ),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final count = destinations.length;
+                        final segW = constraints.maxWidth / count;
+                        return Stack(
+                          children: [
+                            // Sliding refracting glass pill
+                            AnimatedPositioned(
+                              duration: LiquidGlassTokens.lensTravelDuration,
+                              curve: LiquidGlassTokens.lensTravelCurve,
+                              left: selectedIndex * segW + 6,
+                              top: 8,
+                              bottom: 8,
+                              width: segW - 12,
+                              child: LiquidGlassSurface(
+                                enableBlur: false,
+                                showChromatic: true,
+                                highlightBias: 0.4,
+                                borderRadius: BorderRadius.circular(22),
+                                padding: EdgeInsets.zero,
+                                tint: mood.accent,
+                                border: Border.all(
+                                  color: mood.accent.withValues(alpha: 0.4),
+                                ),
+                                shadows: [
+                                  BoxShadow(
+                                    color: mood.accent.withValues(alpha: 0.28),
+                                    blurRadius: 16,
+                                    spreadRadius: -2,
+                                  ),
+                                ],
+                                child: const SizedBox.expand(),
+                              ),
+                            ),
+                            Row(
+                              children: List.generate(count, (i) {
+                                return Expanded(
+                                  child: _NavItem(
+                                    destination: destinations[i],
+                                    selected: i == selectedIndex,
+                                    accent: mood.accent,
+                                    onTap: () {
+                                      HapticService.selection();
+                                      onDestinationSelected(i);
+                                    },
+                                  ),
+                                );
+                              }),
+                            ),
+                          ],
                         );
-                      }),
+                      },
                     ),
                   ],
                 ),
@@ -142,12 +195,12 @@ class _NavItemState extends State<_NavItem>
         weight: 28,
       ),
       TweenSequenceItem(
-        tween: Tween(begin: 0.86, end: 1.06)
+        tween: Tween(begin: 0.86, end: 1.08)
             .chain(CurveTween(curve: Curves.easeOutBack)),
         weight: 42,
       ),
       TweenSequenceItem(
-        tween: Tween(begin: 1.06, end: 1.0)
+        tween: Tween(begin: 1.08, end: 1.0)
             .chain(CurveTween(curve: Curves.easeOutCubic)),
         weight: 30,
       ),
@@ -177,43 +230,27 @@ class _NavItemState extends State<_NavItem>
       child: AnimatedBuilder(
         animation: _scale,
         builder: (context, child) {
-          return Transform.scale(
-            scale: _scale.value,
-            child: child,
-          );
+          return Transform.scale(scale: _scale.value, child: child);
         },
-        child: AnimatedContainer(
-          duration: LiquidGlassTokens.springDuration,
-          curve: LiquidGlassTokens.springCurve,
-          margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            color:
-                selected ? accent.withValues(alpha: 0.18) : Colors.transparent,
-            border: selected
-                ? Border.all(color: accent.withValues(alpha: 0.35))
-                : null,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                selected ? d.selectedIcon : d.icon,
-                size: 22,
-                color: selected ? accent : Colors.white54,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              selected ? d.selectedIcon : d.icon,
+              size: 22,
+              color: selected ? accent : Colors.white54,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              d.label,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? Colors.white : Colors.white54,
+                letterSpacing: 0.15,
               ),
-              const SizedBox(height: 2),
-              Text(
-                d.label,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? Colors.white : Colors.white54,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

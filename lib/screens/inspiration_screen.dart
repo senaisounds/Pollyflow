@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'dart:math';
 import 'dart:async';
 import '../widgets/brand_logo.dart';
+import '../widgets/liquid_glass/liquid_glass.dart';
 
 class InspirationScreen extends StatefulWidget {
   const InspirationScreen({super.key});
@@ -15,31 +16,55 @@ class _InspirationScreenState extends State<InspirationScreen> {
   final Random _random = Random();
   Timer? _quoteTimer;
   Timer? _mythTimer;
-  
+
   final List<Map<String, String>> _quotes = [
-// ... (existing quotes)
     {
-      'text': 'Every action you take is a vote for the type of person you wish to become.',
-      'author': 'James Clear (Atomic Habits)'
+      'text':
+          'Every action you take is a vote for the type of person you wish to become.',
+      'author': 'James Clear (Atomic Habits)',
+    },
+    {
+      'text':
+          'You do not rise to the level of your goals. You fall to the level of your systems.',
+      'author': 'James Clear',
+    },
+    {
+      'text':
+          'Done is better than perfect — especially when your brain needs a win to keep going.',
+      'author': 'ADHD wisdom',
+    },
+    {
+      'text':
+          'Start before you feel ready. Momentum is kinder than motivation.',
+      'author': 'Bubble',
+    },
+    {
+      'text':
+          'Your brain is not broken. It just needs a different runway.',
+      'author': 'Bubble',
     },
   ];
 
   final List<Map<String, String>> _myths = [
     {
       'myth': 'ADHD is just a lack of willpower.',
-      'fact': 'ADHD is a neurobiological condition involving dopamine regulation and executive function.'
+      'fact':
+          'ADHD is a neurobiological condition involving dopamine regulation and executive function.',
     },
     {
       'myth': 'Only children have ADHD.',
-      'fact': 'ADHD is a lifelong condition; symptoms often persist into adulthood, though they may manifest differently.'
+      'fact':
+          'ADHD is a lifelong condition; symptoms often persist into adulthood, though they may manifest differently.',
     },
     {
       'myth': 'People with ADHD can\'t focus.',
-      'fact': 'People with ADHD can hyperfocus on things they find interesting; the struggle is regulating focus toward non-preferred tasks.'
+      'fact':
+          'People with ADHD can hyperfocus on things they find interesting; the struggle is regulating focus toward non-preferred tasks.',
     },
     {
       'myth': 'ADHD is caused by bad parenting.',
-      'fact': 'ADHD is highly heritable and has clear biological markers in brain structure and function.'
+      'fact':
+          'ADHD is highly heritable and has clear biological markers in brain structure and function.',
     },
   ];
 
@@ -54,12 +79,33 @@ class _InspirationScreenState extends State<InspirationScreen> {
   ];
 
   final List<Map<String, dynamic>> _skills = [
-// ... (existing skills)
+    {
+      'title': 'Body Doubling',
+      'description':
+          'Work alongside someone (in person or virtually). Shared presence quietly lowers activation energy for starting.',
+      'icon': Icons.people_outline,
+      'color': const Color(0xFF38BDF8),
+    },
+    {
+      'title': 'Time Blindness Hacks',
+      'description':
+          'Externalize time with visible timers, alarms, and calendar blocks. Make the clock something you can see and feel.',
+      'icon': Icons.hourglass_bottom,
+      'color': const Color(0xFFFBBF24),
+    },
+    {
+      'title': 'Interest-Based Nervous System',
+      'description':
+          'Pair boring tasks with novelty — music, a new café, or a tiny reward after the first 5 minutes.',
+      'icon': Icons.auto_awesome,
+      'color': const Color(0xFFA78BFA),
+    },
     {
       'title': 'Overcoming Self-Sabotage',
-      'description': 'ADHD self-sabotage often stems from a fear of failure. Combat it by practicing self-compassion, breaking tasks into "micro-steps," and focusing on progress over perfection.',
+      'description':
+          'ADHD self-sabotage often stems from a fear of failure. Combat it by practicing self-compassion, breaking tasks into "micro-steps," and focusing on progress over perfection.',
       'icon': Icons.shield_outlined,
-      'color': Colors.redAccent,
+      'color': const Color(0xFFF87171),
     },
   ];
 
@@ -88,7 +134,7 @@ class _InspirationScreenState extends State<InspirationScreen> {
       if (!mounted || !TickerMode.of(context)) return;
       _refreshQuote();
     });
-    
+
     _mythTimer?.cancel();
     _mythTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
       if (!mounted || !TickerMode.of(context)) return;
@@ -103,7 +149,6 @@ class _InspirationScreenState extends State<InspirationScreen> {
       do {
         nextQuote = _quotes[_random.nextInt(_quotes.length)];
       } while (nextQuote == _dailyQuote && _quotes.length > 1);
-      
       _dailyQuote = nextQuote;
     });
   }
@@ -115,7 +160,6 @@ class _InspirationScreenState extends State<InspirationScreen> {
       do {
         nextMyth = _myths[_random.nextInt(_myths.length)];
       } while (nextMyth == _currentMyth && _myths.length > 1);
-      
       _currentMyth = nextMyth;
     });
   }
@@ -124,179 +168,159 @@ class _InspirationScreenState extends State<InspirationScreen> {
     setState(() {
       _currentMicroTask = _microTasks[_random.nextInt(_microTasks.length)];
     });
-    
-    showDialog(
+
+    showModalBottomSheet(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A1A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Row(
-          children: [
-            Icon(Icons.auto_awesome, color: Colors.orangeAccent),
-            SizedBox(width: 12),
-            Text('Tiny Win Found', style: TextStyle(color: Colors.white)),
-          ],
-        ),
-        content: Text(
-          _currentMicroTask!,
-          style: const TextStyle(color: Colors.white70, fontSize: 18),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('I\'ll do it!', style: TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold)),
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+          child: LiquidGlassCard(
+            animateIn: true,
+            tint: Colors.orangeAccent,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.auto_awesome, color: Colors.orangeAccent),
+                    const SizedBox(width: 10),
+                    Text('Tiny win found', style: LiquidGlassTokens.title()),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  _currentMicroTask!,
+                  style: LiquidGlassTokens.body(size: 17),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: LiquidGlassButton(
+                        label: 'Another',
+                        style: LiquidGlassButtonStyle.ghost,
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          _showStuckAction();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: LiquidGlassButton(
+                        label: "I'll do it",
+                        accent: Colors.orangeAccent,
+                        onPressed: () => Navigator.pop(sheetContext),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _showStuckAction();
-            },
-            child: Text('Give me another', style: TextStyle(color: Colors.white.withOpacity(0.5))),
-          ),
-        ],
+        );
+      },
+    );
+  }
+
+  Widget _sectionLabel(String text, Color color) {
+    return Text(
+      text,
+      style: LiquidGlassTokens.caption(color: color).copyWith(
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.6,
+        fontSize: 11,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final accent = LiquidGlassTokens.accent;
+
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: const BrandLogo(size: 28),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // I'm Stuck Button
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 32),
-              child: ElevatedButton.icon(
-                onPressed: _showStuckAction,
-                icon: const Icon(Icons.flash_on, color: Colors.black),
-                label: const Text(
-                  'I\'M STUCK / PARALYZED',
-                  style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, letterSpacing: 1),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orangeAccent,
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  elevation: 8,
-                  shadowColor: Colors.orangeAccent.withOpacity(0.5),
-                ),
-              ),
+            LiquidGlassButton(
+              label: "I'm stuck / paralyzed",
+              icon: Icons.flash_on_rounded,
+              accent: Colors.orangeAccent,
+              expand: true,
+              onPressed: _showStuckAction,
             ).animate().shimmer(delay: 1.seconds, duration: 2.seconds),
-
-            const Text(
-              'DAILY DOPAMINE',
-// ... (rest of the build method)
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
-                color: Colors.purpleAccent,
-              ),
-            ),
-            const SizedBox(height: 16),
-            
-            // Daily Quote Card
+            const SizedBox(height: 28),
+            _sectionLabel('DAILY DOPAMINE', accent),
+            const SizedBox(height: 12),
             GestureDetector(
               onTap: _refreshQuote,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(32),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Colors.purple.shade900.withOpacity(0.5), Colors.black],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.purpleAccent.withOpacity(0.3)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.purpleAccent.withOpacity(0.1),
-                      blurRadius: 20,
-                      spreadRadius: 5,
-                    )
-                  ],
-                ),
+              child: LiquidGlassCard(
+                tint: accent,
                 child: Column(
                   children: [
-                    const Icon(Icons.format_quote, color: Colors.purpleAccent, size: 40),
-                    const SizedBox(height: 16),
+                    Icon(Icons.format_quote, color: accent, size: 36),
+                    const SizedBox(height: 14),
                     Text(
                       _dailyQuote['text']!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w500,
+                      style: LiquidGlassTokens.title(size: 18).copyWith(
                         fontStyle: FontStyle.italic,
-                        color: Colors.white,
+                        fontWeight: FontWeight.w500,
+                        height: 1.35,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     Text(
                       '— ${_dailyQuote['author']}',
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.5),
-                        fontSize: 14,
-                        letterSpacing: 1.2,
+                      style: LiquidGlassTokens.caption(
+                        color: Colors.white.withValues(alpha: 0.5),
                       ),
                     ),
                   ],
                 ),
               ),
-            ).animate(key: ValueKey(_dailyQuote)).fadeIn().scale(duration: 400.ms, curve: Curves.easeOutBack),
-            
-            const SizedBox(height: 40),
-
-            const Text(
-              'BRAIN REFRAMING',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
-                color: Colors.blueAccent,
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Myth vs Fact Card
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.blueAccent.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.blueAccent.withOpacity(0.2)),
-              ),
+            )
+                .animate(key: ValueKey(_dailyQuote))
+                .fadeIn()
+                .scale(duration: 400.ms, curve: Curves.easeOutBack),
+            const SizedBox(height: 32),
+            _sectionLabel('BRAIN REFRAMING', const Color(0xFF60A5FA)),
+            const SizedBox(height: 12),
+            LiquidGlassSurface(
+              enableBlur: false,
+              showChromatic: false,
+              tint: const Color(0xFF60A5FA),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.psychology, color: Colors.blueAccent, size: 20),
+                      const Icon(Icons.psychology,
+                          color: Color(0xFF60A5FA), size: 18),
                       const SizedBox(width: 8),
                       Text(
                         'MYTH',
-                        style: TextStyle(
-                          color: Colors.blueAccent.withOpacity(0.7),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
+                        style: LiquidGlassTokens.caption(
+                          color: const Color(0xFF60A5FA).withValues(alpha: 0.8),
+                        ).copyWith(fontWeight: FontWeight.w800),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Text(
                     _currentMyth['myth']!,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
+                    style: LiquidGlassTokens.body(size: 15).copyWith(
                       fontStyle: FontStyle.italic,
                     ),
                   ),
@@ -306,102 +330,88 @@ class _InspirationScreenState extends State<InspirationScreen> {
                   ),
                   Row(
                     children: [
-                      const Icon(Icons.check_circle_outline, color: Colors.greenAccent, size: 20),
+                      Icon(Icons.check_circle_outline,
+                          color: LiquidGlassTokens.health, size: 18),
                       const SizedBox(width: 8),
-                      const Text(
+                      Text(
                         'FACT',
-                        style: TextStyle(
-                          color: Colors.greenAccent,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
+                        style: LiquidGlassTokens.caption(
+                          color: LiquidGlassTokens.health,
+                        ).copyWith(fontWeight: FontWeight.w800),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Text(
                     _currentMyth['fact']!,
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.9),
-                      fontSize: 15,
-                      height: 1.4,
-                    ),
+                    style: LiquidGlassTokens.body(size: 14),
                   ),
                 ],
               ),
-            ).animate(key: ValueKey(_currentMyth)).fadeIn().slideX(begin: -0.05),
-            
-            const SizedBox(height: 40),
-            
-            const Text(
-              'SKILLS & STRATEGIES',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
-                color: Colors.tealAccent,
-              ),
-            ),
-            const SizedBox(height: 16),
-            
-            // Skills List
+            )
+                .animate(key: ValueKey(_currentMyth))
+                .fadeIn()
+                .slideX(begin: -0.04),
+            const SizedBox(height: 32),
+            _sectionLabel('SKILLS & STRATEGIES', LiquidGlassTokens.deepWork),
+            const SizedBox(height: 12),
             ..._skills.asMap().entries.map((entry) {
               final skill = entry.value;
               final index = entry.key;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Colors.white.withOpacity(0.1)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: skill['color'].withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(skill['icon'], color: skill['color'], size: 24),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            skill['title'],
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
+              final color = skill['color'] as Color;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: LiquidGlassSurface(
+                  enableBlur: false,
+                  showChromatic: false,
+                  tint: color,
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: color.withValues(alpha: 0.35),
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            skill['description'],
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.white.withOpacity(0.7),
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
+                        ),
+                        child: Icon(skill['icon'] as IconData,
+                            color: color, size: 22),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              skill['title'] as String,
+                              style: LiquidGlassTokens.title(size: 15),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              skill['description'] as String,
+                              style: LiquidGlassTokens.body(
+                                size: 13,
+                                color: Colors.white.withValues(alpha: 0.72),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ).animate().fadeIn(delay: (100 * index).ms).slideX(begin: 0.1);
-            }).toList(),
-            
-            const SizedBox(height: 100), // Space for bottom nav
+              )
+                  .animate()
+                  .fadeIn(delay: (80 * index).ms)
+                  .slideY(begin: 0.06);
+            }),
           ],
         ),
       ),
     );
   }
 }
-

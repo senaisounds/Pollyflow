@@ -217,55 +217,58 @@ class _QuestsScreenState extends State<QuestsScreen> {
         elevation: 0,
         title: const BrandLogo(size: 28),
         actions: [
-          Row(
-            children: [
-              Text(
-                'DRAG',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1,
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Row(
+              children: [
+                Text(
+                  'DRAG',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.35),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Switch.adaptive(
-                value: _isEditMode,
-                onChanged: (v) {
-                  HapticService.light();
-                  setState(() => _isEditMode = v);
-                },
-                activeColor: LiquidGlassTokens.accent,
-              ),
-            ],
+                const SizedBox(width: 8),
+                LiquidGlassSwitch(
+                  value: _isEditMode,
+                  onChanged: (v) {
+                    HapticService.light();
+                    setState(() => _isEditMode = v);
+                  },
+                ),
+              ],
+            ),
           ),
-          IconButton(
-            icon: Icon(Icons.view_day_outlined,
-                color: LiquidGlassTokens.accent),
+          LiquidGlassIconButton(
+            icon: Icons.view_day_outlined,
             tooltip: 'Daily templates',
+            size: 38,
             onPressed: () {
               HapticService.medium();
               _showTemplatesSheet();
             },
           ),
-          IconButton(
-            icon: Icon(Icons.auto_awesome,
-                color: LiquidGlassTokens.accent),
+          LiquidGlassIconButton(
+            icon: Icons.auto_awesome,
             tooltip: 'Auto-Schedule Day',
+            size: 38,
             onPressed: () {
               HapticService.medium();
               _showAutoScheduleDialog();
             },
           ),
-          IconButton(
-            icon: Icon(Icons.settings_suggest,
-                color: LiquidGlassTokens.accent),
+          LiquidGlassIconButton(
+            icon: Icons.settings_suggest,
             tooltip: 'Magic Schedule Settings',
+            size: 38,
             onPressed: () {
               HapticService.medium();
               _showMagicScheduleSettings();
             },
           ),
+          const SizedBox(width: 6),
         ],
       ),
       body: ValueListenableBuilder<AmbientGlassMood>(
@@ -390,15 +393,13 @@ class _QuestsScreenState extends State<QuestsScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: LiquidGlassFab(
+        icon: Icons.more_time_rounded,
+        label: 'Box',
         onPressed: () {
           HapticService.light();
           _showAddTimeBoxDialog();
         },
-        backgroundColor: LiquidGlassTokens.accent,
-        foregroundColor: Colors.black87,
-        icon: const Icon(Icons.more_time),
-        label: const Text('Box', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
     );
   }
@@ -1423,28 +1424,26 @@ class _QuestsScreenState extends State<QuestsScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(title,
-                style: const TextStyle(color: Colors.white70, fontSize: 14)),
+            Text(title, style: LiquidGlassTokens.body(size: 13)),
             Text(
               value,
-              style: TextStyle(
+              style: LiquidGlassTokens.monoTime(
                 color: LiquidGlassTokens.accent,
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
+                size: 14,
               ),
             ),
           ],
         ),
-        Slider(
+        const SizedBox(height: 6),
+        LiquidGlassSlider(
           value: current,
           min: min,
           max: max,
           divisions: divisions,
-          activeColor: LiquidGlassTokens.accent,
-          inactiveColor: Colors.white10,
+          label: value,
           onChanged: onChanged,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
       ],
     );
   }

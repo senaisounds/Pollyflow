@@ -6,7 +6,9 @@ import 'package:intl/intl.dart';
 import 'package:confetti/confetti.dart';
 import '../models/wins_vault_entry.dart';
 import '../services/hive_service.dart';
+import '../services/haptic_service.dart';
 import '../widgets/brand_logo.dart';
+import '../widgets/liquid_glass/liquid_glass.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 class VaultScreen extends StatefulWidget {
@@ -22,7 +24,8 @@ class _VaultScreenState extends State<VaultScreen> {
   @override
   void initState() {
     super.initState();
-    _confettiController = ConfettiController(duration: const Duration(seconds: 3));
+    _confettiController =
+        ConfettiController(duration: const Duration(seconds: 3));
   }
 
   @override
@@ -40,7 +43,10 @@ class _VaultScreenState extends State<VaultScreen> {
     final hiveService = Provider.of<HiveService>(context);
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: const BrandLogo(size: 28),
       ),
       body: Stack(
@@ -50,56 +56,123 @@ class _VaultScreenState extends State<VaultScreen> {
             builder: (context, Box<WinsVaultEntry> box, _) {
               if (box.isEmpty) {
                 return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey),
-                      const SizedBox(height: 16),
-                      const Text('No wins recorded yet.', style: TextStyle(color: Colors.grey)),
-                      const SizedBox(height: 8),
-                      ElevatedButton(
-                        onPressed: () => _showAddWinDialog(context),
-                        child: const Text('Log a Win'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: LiquidGlassCard(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.inventory_2_outlined,
+                            size: 48,
+                            color: LiquidGlassTokens.accent,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No wins recorded yet',
+                            style: LiquidGlassTokens.title(),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Celebrate the small stuff — it compounds.',
+                            textAlign: TextAlign.center,
+                            style: LiquidGlassTokens.caption(),
+                          ),
+                          const SizedBox(height: 18),
+                          LiquidGlassButton(
+                            label: 'Log a Win',
+                            icon: Icons.emoji_events_outlined,
+                            onPressed: () => _showAddWinDialog(context),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 );
               }
 
-              final wins = box.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+              final wins = box.values.toList()
+                ..sort((a, b) => b.date.compareTo(a.date));
 
               return ListView.builder(
                 itemCount: wins.length,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
                 itemBuilder: (context, index) {
                   final win = wins[index];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: Colors.amber.withOpacity(0.2),
-                        child: const Icon(Icons.emoji_events, color: Colors.amber),
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: LiquidGlassSurface(
+                      enableBlur: false,
+                      showChromatic: false,
+                      borderRadius: LiquidGlassTokens.continuousRadius(
+                        LiquidGlassTokens.radiusMd,
                       ),
-                      title: Text(win.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Column(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                      tint: const Color(0xFFFBBF24),
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(win.description),
-                          const SizedBox(height: 4),
-                          Text(
-                            DateFormat.yMMMd().format(win.date),
-                            style: TextStyle(fontSize: 12, color: Colors.grey[400]),
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFFFBBF24)
+                                  .withValues(alpha: 0.18),
+                              border: Border.all(
+                                color: const Color(0xFFFBBF24)
+                                    .withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.emoji_events,
+                              color: Color(0xFFFBBF24),
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  win.title,
+                                  style: LiquidGlassTokens.title(size: 15),
+                                ),
+                                if (win.description.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    win.description,
+                                    style: LiquidGlassTokens.body(size: 13),
+                                  ),
+                                ],
+                                const SizedBox(height: 6),
+                                Text(
+                                  DateFormat.yMMMd().format(win.date),
+                                  style: LiquidGlassTokens.monoTime(
+                                    color: Colors.white54,
+                                    size: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          LiquidGlassIconButton(
+                            icon: Icons.delete_outline_rounded,
+                            size: 34,
+                            tooltip: 'Remove',
+                            onPressed: () {
+                              HapticService.light();
+                              box.delete(win.id);
+                            },
                           ),
                         ],
                       ),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () {
-                          box.delete(win.id);
-                        },
-                      ),
                     ),
-                  ).animate().fadeIn(duration: 400.ms).slideX(begin: 0.1, curve: Curves.easeOut);
+                  )
+                      .animate()
+                      .fadeIn(duration: 320.ms)
+                      .slideY(begin: 0.06, curve: Curves.easeOut);
                 },
               );
             },
@@ -110,22 +183,19 @@ class _VaultScreenState extends State<VaultScreen> {
               confettiController: _confettiController,
               blastDirectionality: BlastDirectionality.explosive,
               shouldLoop: false,
-              colors: const [
-                Colors.green,
-                Colors.blue,
-                Colors.pink,
-                Colors.orange,
-                Colors.purple,
+              colors: [
+                LiquidGlassTokens.accent,
                 Colors.amber,
+                Colors.orangeAccent,
+                Colors.tealAccent,
               ],
             ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'vault_fab',
+      floatingActionButton: LiquidGlassFab(
+        icon: Icons.add_rounded,
         onPressed: () => _showAddWinDialog(context),
-        child: const Icon(Icons.add),
       ),
     );
   }
@@ -134,67 +204,87 @@ class _VaultScreenState extends State<VaultScreen> {
     final titleController = TextEditingController();
     final descController = TextEditingController();
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (context) {
-        return AlertDialog(
-          title: const Text('Celebrate a Win!'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Title',
-                  hintText: 'e.g. Finished the API',
-                ),
-                autofocus: true,
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: descController,
-                decoration: const InputDecoration(
-                  labelText: 'Description',
-                  hintText: 'Details about your win...',
-                ),
-                maxLines: 3,
-              ),
-            ],
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+            left: 12,
+            right: 12,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+          child: LiquidGlassCard(
+            animateIn: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Celebrate a win', style: LiquidGlassTokens.display(size: 22)),
+                const SizedBox(height: 6),
+                Text(
+                  'No win is too small to stash.',
+                  style: LiquidGlassTokens.caption(),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: titleController,
+                  autofocus: true,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    labelText: 'Title',
+                    hintText: 'e.g. Finished the API',
+                    labelStyle: TextStyle(color: Colors.white54),
+                    filled: true,
+                    fillColor: Colors.white.withValues(alpha: 0.05),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descController,
+                  style: const TextStyle(color: Colors.white),
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: 'Details',
+                    hintText: 'What felt good about it?',
+                    labelStyle: TextStyle(color: Colors.white54),
+                    filled: true,
+                    fillColor: Colors.white.withValues(alpha: 0.05),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                LiquidGlassButton(
+                  label: 'Save win',
+                  icon: Icons.emoji_events_outlined,
+                  expand: true,
+                  onPressed: () {
+                    if (titleController.text.trim().isEmpty) return;
+                    final hive =
+                        Provider.of<HiveService>(context, listen: false);
+                    final win = WinsVaultEntry(
+                      id: const Uuid().v4(),
+                      title: titleController.text.trim(),
+                      description: descController.text.trim(),
+                      date: DateTime.now(),
+                    );
+                    hive.winsBox.put(win.id, win);
+                    Navigator.pop(context);
+                    _triggerWinCelebration();
+                    HapticService.success();
+                  },
+                ),
+              ],
             ),
-            ElevatedButton(
-              onPressed: () {
-                if (titleController.text.isNotEmpty) {
-                  _addWin(context, titleController.text, descController.text);
-                  Navigator.pop(context);
-                }
-              },
-              child: const Text('Add to Vault'),
-            ),
-          ],
+          ),
         );
       },
-    );
-  }
-
-  void _addWin(BuildContext context, String title, String description) {
-    final hiveService = Provider.of<HiveService>(context, listen: false);
-    final newWin = WinsVaultEntry(
-      id: const Uuid().v4(),
-      title: title,
-      description: description,
-      date: DateTime.now(),
-    );
-    hiveService.updateWin(newWin);
-    
-    _triggerWinCelebration();
-    
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Win added to the Vault! 🎉')),
     );
   }
 }

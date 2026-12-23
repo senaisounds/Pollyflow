@@ -5,9 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/hive_service.dart';
 import '../services/auth_service.dart';
 import '../models/app_settings.dart';
-import '../theme/ambient_glass_mood.dart';
 import '../widgets/brand_logo.dart';
-import '../widgets/liquid_glass/ambient_mood_picker.dart';
+import '../widgets/liquid_glass/liquid_glass.dart';
 import '../services/backup_service.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -189,13 +188,15 @@ class SettingsScreen extends StatelessWidget {
     final hiveService = Provider.of<HiveService>(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF121212),
+      backgroundColor: LiquidGlassTokens.voidBlack,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: const BrandLogo(size: 28),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+        leading: LiquidGlassIconButton(
+          icon: Icons.arrow_back_ios_new_rounded,
+          tooltip: 'Back',
+          size: 38,
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -435,42 +436,30 @@ class SettingsScreen extends StatelessWidget {
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+    return LiquidGlassSurface(
+      enableBlur: false,
+      showChromatic: false,
+      borderRadius: LiquidGlassTokens.continuousRadius(
+        LiquidGlassTokens.radiusMd,
       ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      tint: Colors.white,
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                Text(title, style: LiquidGlassTokens.title(size: 15)),
                 const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.5),
-                    fontSize: 12,
-                  ),
-                ),
+                Text(subtitle, style: LiquidGlassTokens.caption()),
               ],
             ),
           ),
-          Switch(
+          const SizedBox(width: 12),
+          LiquidGlassSwitch(
             value: value,
             onChanged: onChanged,
-            activeColor: Colors.purpleAccent,
           ),
         ],
       ),

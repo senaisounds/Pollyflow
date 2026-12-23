@@ -105,4 +105,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(tapped, isTrue);
   });
+
+  testWidgets('LiquidGlassSwitch toggles with spring', (tester) async {
+    var value = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return LiquidGlassSwitch(
+                value: value,
+                onChanged: (v) => setState(() => value = v),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(LiquidGlassSwitch));
+    await tester.pumpAndSettle();
+    expect(value, isTrue);
+  });
+
+  testWidgets('LiquidGlassSegmented selects segment', (tester) async {
+    var selected = 'Day';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return LiquidGlassSegmented<String>(
+                values: const ['Day', 'Week'],
+                selected: selected,
+                labelOf: (v) => v,
+                onSelected: (v) => setState(() => selected = v),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    expect(selected, 'Week');
+  });
+
+  testWidgets('LiquidGlassSlider reports value', (tester) async {
+    var value = 0.2;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return LiquidGlassSlider(
+                value: value,
+                onChanged: (v) => setState(() => value = v),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(LiquidGlassSlider), findsOneWidget);
+    final slider = tester.getCenter(find.byType(LiquidGlassSlider));
+    await tester.tapAt(slider);
+    await tester.pumpAndSettle();
+    expect(value, greaterThan(0.2));
+  });
 }

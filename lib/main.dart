@@ -21,6 +21,7 @@ import 'firebase_options.dart';
 
 import 'services/error_service.dart';
 import 'theme/ambient_glass_mood.dart';
+import 'theme/liquid_glass_tokens.dart';
 
 void main() async {
   // Capture global synchronous errors
@@ -227,16 +228,20 @@ class _AuthWrapperState extends State<AuthWrapper> {
       }
       
       if (_isSyncing) {
-        return const Scaffold(
+        return Scaffold(
+          backgroundColor: LiquidGlassTokens.voidBlack,
           body: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                BrandLogo(size: 60, showText: false),
-                SizedBox(height: 24),
-                CircularProgressIndicator(color: Colors.purpleAccent),
-                SizedBox(height: 16),
-                Text('Syncing with Cloud...', style: TextStyle(color: Colors.white54)),
+                const BrandLogo(size: 60, showText: false),
+                const SizedBox(height: 24),
+                CircularProgressIndicator(color: LiquidGlassTokens.accent),
+                const SizedBox(height: 16),
+                Text(
+                  'Syncing with Cloud...',
+                  style: LiquidGlassTokens.caption(color: Colors.white54),
+                ),
               ],
             ),
           ),
