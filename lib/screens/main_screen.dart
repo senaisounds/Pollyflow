@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/ambient_glass_mood.dart';
 import '../theme/liquid_glass_tokens.dart';
 import '../widgets/liquid_glass/liquid_glass_nav_bar.dart';
 import 'home_screen.dart';
@@ -63,20 +64,29 @@ class _MainScreenState extends State<MainScreen> {
       extendBody: true,
       body: Stack(
         children: [
-          // Soft atmospheric wash behind every tab
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF141821),
-                    LiquidGlassTokens.voidBlack,
-                    Color(0xFF0D1218),
-                  ],
-                ),
-              ),
+          // Soft atmospheric wash behind every tab — tracks Ambient Glass Mood.
+          Positioned.fill(
+            child: ValueListenableBuilder<AmbientGlassMood>(
+              valueListenable: AmbientGlass.notifier,
+              builder: (context, mood, _) {
+                return AnimatedContainer(
+                  duration: LiquidGlassTokens.springDuration,
+                  curve: LiquidGlassTokens.springCurve,
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(-0.35, -0.55),
+                      radius: 1.15,
+                      colors: [
+                        Color.lerp(mood.backdropTop, mood.accent, 0.16) ??
+                            mood.backdropTop,
+                        mood.backdropMid,
+                        mood.backdropBottom,
+                      ],
+                      stops: const [0.0, 0.55, 1.0],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
           // Keep tabs mounted for instant switching; TickerMode pauses

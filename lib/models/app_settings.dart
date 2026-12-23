@@ -38,6 +38,14 @@ class AppSettings {
   @HiveField(10, defaultValue: 9)
   final int magicScheduleStartTime;
 
+  /// Ambient Glass Mood id — see [AmbientGlassMoodId].
+  @HiveField(11, defaultValue: 'calmTeal')
+  final String ambientMoodId;
+
+  /// Optional gentle check-off chime (Web). Off by default — never jarring.
+  @HiveField(12, defaultValue: false)
+  final bool checkOffSounds;
+
   AppSettings({
     this.satelliteMode = true,
     this.dynamicSizing = true,
@@ -50,6 +58,8 @@ class AppSettings {
     this.magicScheduleTaskDuration = 45,
     this.magicScheduleBreakDuration = 15,
     this.magicScheduleStartTime = 9,
+    this.ambientMoodId = 'calmTeal',
+    this.checkOffSounds = false,
   }) : categories = categories ?? ['Work', 'School', 'Personal', 'General'];
 
   Map<String, dynamic> toJson() => {
@@ -64,6 +74,8 @@ class AppSettings {
     'magicScheduleTaskDuration': magicScheduleTaskDuration,
     'magicScheduleBreakDuration': magicScheduleBreakDuration,
     'magicScheduleStartTime': magicScheduleStartTime,
+    'ambientMoodId': ambientMoodId,
+    'checkOffSounds': checkOffSounds,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -78,6 +90,8 @@ class AppSettings {
     magicScheduleTaskDuration: json['magicScheduleTaskDuration'] ?? 45,
     magicScheduleBreakDuration: json['magicScheduleBreakDuration'] ?? 15,
     magicScheduleStartTime: json['magicScheduleStartTime'] ?? 9,
+    ambientMoodId: json['ambientMoodId'] ?? 'calmTeal',
+    checkOffSounds: json['checkOffSounds'] ?? false,
   );
 
   AppSettings copyWith({
@@ -92,6 +106,8 @@ class AppSettings {
     int? magicScheduleTaskDuration,
     int? magicScheduleBreakDuration,
     int? magicScheduleStartTime,
+    String? ambientMoodId,
+    bool? checkOffSounds,
   }) {
     return AppSettings(
       satelliteMode: satelliteMode ?? this.satelliteMode,
@@ -105,6 +121,8 @@ class AppSettings {
       magicScheduleTaskDuration: magicScheduleTaskDuration ?? this.magicScheduleTaskDuration,
       magicScheduleBreakDuration: magicScheduleBreakDuration ?? this.magicScheduleBreakDuration,
       magicScheduleStartTime: magicScheduleStartTime ?? this.magicScheduleStartTime,
+      ambientMoodId: ambientMoodId ?? this.ambientMoodId,
+      checkOffSounds: checkOffSounds ?? this.checkOffSounds,
     );
   }
 }

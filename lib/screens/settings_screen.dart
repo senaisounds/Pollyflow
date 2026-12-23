@@ -6,6 +6,7 @@ import '../services/hive_service.dart';
 import '../services/auth_service.dart';
 import '../models/app_settings.dart';
 import '../widgets/brand_logo.dart';
+import '../widgets/liquid_glass/liquid_glass.dart';
 import '../services/backup_service.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -187,13 +188,15 @@ class SettingsScreen extends StatelessWidget {
     final hiveService = Provider.of<HiveService>(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF121212),
+      backgroundColor: LiquidGlassTokens.voidBlack,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: const BrandLogo(size: 28),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+        leading: LiquidGlassIconButton(
+          icon: Icons.arrow_back_ios_new_rounded,
+          tooltip: 'Back',
+          size: 38,
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -204,6 +207,25 @@ class SettingsScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(24),
             children: [
+              _buildSectionHeader('Ambient Glass Mood'),
+              const SizedBox(height: 8),
+              Text(
+                'Shift backdrop, accent tint, and glass highlights',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              AmbientMoodPicker(
+                selectedId: AmbientGlassMoodIdX.fromStorage(settings.ambientMoodId),
+                onSelected: (mood) {
+                  AmbientGlass.apply(mood);
+                  _handleUpdate(
+                    context,
+                    hiveService,
+                    settings.copyWith(ambientMoodId: mood.id.storageId),
+                  );
+                },
+              ),
+              const SizedBox(height: 32),
               _buildSectionHeader('Visual Modes'),
               const SizedBox(height: 16),
               _buildSettingTile(
@@ -226,7 +248,7 @@ class SettingsScreen extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 32),
-              _buildSectionHeader('Animations'),
+              _buildSectionHeader('Animations & Sound'),
               const SizedBox(height: 16),
               _buildSettingTile(
                 context,
@@ -245,6 +267,16 @@ class SettingsScreen extends StatelessWidget {
                 value: settings.showBackgroundGlow,
                 onChanged: (value) {
                   _handleUpdate(context, hiveService, settings.copyWith(showBackgroundGlow: value));
+                },
+              ),
+              const SizedBox(height: 16),
+              _buildSettingTile(
+                context,
+                title: 'Check-off Chime',
+                subtitle: 'Gentle Web chime when you complete a box (off by default)',
+                value: settings.checkOffSounds,
+                onChanged: (value) {
+                  _handleUpdate(context, hiveService, settings.copyWith(checkOffSounds: value));
                 },
               ),
               const SizedBox(height: 32),
@@ -404,42 +436,30 @@ class SettingsScreen extends StatelessWidget {
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+    return LiquidGlassSurface(
+      enableBlur: false,
+      showChromatic: false,
+      borderRadius: LiquidGlassTokens.continuousRadius(
+        LiquidGlassTokens.radiusMd,
       ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      tint: Colors.white,
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                Text(title, style: LiquidGlassTokens.title(size: 15)),
                 const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.5),
-                    fontSize: 12,
-                  ),
-                ),
+                Text(subtitle, style: LiquidGlassTokens.caption()),
               ],
             ),
           ),
-          Switch(
+          const SizedBox(width: 12),
+          LiquidGlassSwitch(
             value: value,
             onChanged: onChanged,
-            activeColor: Colors.purpleAccent,
           ),
         ],
       ),

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../models/time_block.dart';
+import '../../services/focus_audio/focus_audio_controller.dart';
 import '../../theme/liquid_glass_tokens.dart';
 import '../liquid_glass/liquid_glass_surface.dart';
 import '../liquid_glass/liquid_glass_button.dart';
+import 'focus_audio_controls.dart';
 
-/// Sticky focus bar: current box, remaining minutes, jump-to-now.
+/// Sticky focus bar: current box, remaining minutes, jump-to-now, focus audio.
 class ActiveBoxFocusBar extends StatelessWidget {
   final TimeBlock? activeBlock;
   final DateTime now;
@@ -13,6 +15,8 @@ class ActiveBoxFocusBar extends StatelessWidget {
   final VoidCallback onJumpToNow;
   final VoidCallback? onComplete;
   final VoidCallback? onOpen;
+  final FocusAudioController? audioController;
+  final bool showAudioWhenIdle;
 
   const ActiveBoxFocusBar({
     super.key,
@@ -23,6 +27,8 @@ class ActiveBoxFocusBar extends StatelessWidget {
     this.projectEmoji,
     this.onComplete,
     this.onOpen,
+    this.audioController,
+    this.showAudioWhenIdle = true,
   });
 
   @override
@@ -30,6 +36,7 @@ class ActiveBoxFocusBar extends StatelessWidget {
     final block = activeBlock;
     final remaining =
         block?.endTime.difference(now).inMinutes.clamp(0, 24 * 60);
+    final audio = audioController;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -92,6 +99,10 @@ class ActiveBoxFocusBar extends StatelessWidget {
                 ],
               ),
             ),
+            if (audio != null && (block != null || showAudioWhenIdle)) ...[
+              FocusAudioControls(controller: audio, compact: true),
+              const SizedBox(width: 2),
+            ],
             if (block != null && onComplete != null) ...[
               IconButton(
                 tooltip: 'Mark done',

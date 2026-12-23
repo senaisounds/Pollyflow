@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import '../../theme/liquid_glass_tokens.dart';
 import 'liquid_glass_surface.dart';
 
@@ -15,7 +14,7 @@ class LiquidGlassCard extends StatelessWidget {
   const LiquidGlassCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(20),
     this.borderRadius,
     this.tint,
     this.onTap,
@@ -26,24 +25,29 @@ class LiquidGlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget card = LiquidGlassSurface(
       borderRadius: borderRadius ??
-          BorderRadius.circular(LiquidGlassTokens.radiusLg),
+          LiquidGlassTokens.continuousRadius(LiquidGlassTokens.radiusLg),
       padding: padding,
       tint: tint,
       strong: true,
+      showChromatic: true,
+      highlightBias: 0.15,
       onTap: onTap,
       child: child,
     );
 
     if (animateIn) {
-      card = card
-          .animate()
-          .fadeIn(duration: 320.ms, curve: Curves.easeOut)
-          .scale(
-            begin: const Offset(0.96, 0.96),
-            end: const Offset(1, 1),
-            duration: LiquidGlassTokens.springDuration,
-            curve: LiquidGlassTokens.springCurve,
+      card = TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.96, end: 1),
+        duration: LiquidGlassTokens.springDuration,
+        curve: LiquidGlassTokens.springCurve,
+        builder: (context, scale, child) {
+          return Opacity(
+            opacity: ((scale - 0.96) / 0.04).clamp(0.0, 1.0),
+            child: Transform.scale(scale: scale, child: child),
           );
+        },
+        child: card,
+      );
     }
 
     return card;

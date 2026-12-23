@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../services/hive_service.dart';
 import '../widgets/brand_logo.dart';
+import '../widgets/liquid_glass/liquid_glass.dart';
 import 'main_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -19,33 +20,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final List<OnboardingData> _pages = [
     OnboardingData(
       title: 'Your World in Bubbles',
-      description: 'Every bubble is a project. Drag them around, turn on gravity to focus, and watch your world grow.',
+      description:
+          'Every bubble is a project. Drag them around, turn on gravity to focus, and watch your world grow.',
       icon: Icons.bubble_chart,
-      color: Colors.purpleAccent,
+      color: const Color(0xFF38BDF8),
     ),
     OnboardingData(
       title: 'Break the Friction',
-      description: 'Big tasks feel heavy. Use Micro-tasks to break them into tiny, easy steps and use the Visual Timer to stay in flow.',
+      description:
+          'Big tasks feel heavy. Use Micro-tasks to break them into tiny, easy steps and use the Visual Timer to stay in flow.',
       icon: Icons.timer_outlined,
-      color: Colors.tealAccent,
+      color: const Color(0xFF2DD4BF),
     ),
     OnboardingData(
       title: 'Celebrate Every Win',
-      description: 'Your brain thrives on progress. Log your wins in the Vault and earn XP as you complete your daily quests.',
+      description:
+          'Your brain thrives on progress. Log your wins in the Vault and earn XP as you complete your daily quests.',
       icon: Icons.emoji_events,
-      color: Colors.amberAccent,
+      color: const Color(0xFFFBBF24),
     ),
   ];
 
   void _finishOnboarding() async {
     final hiveService = Provider.of<HiveService>(context, listen: false);
     final settings = hiveService.settings;
-    
-    // Initialize demo data for new users
+
     await hiveService.initializeDefaultData();
-    
     await hiveService.updateSettings(settings.copyWith(hasSeenOnboarding: true));
-    
+
     if (mounted) {
       Navigator.pushReplacement(
         context,
@@ -55,11 +57,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF121212),
+      backgroundColor: LiquidGlassTokens.voidBlack,
       body: Stack(
         children: [
+          // Soft atmosphere wash
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0, -0.35),
+                  radius: 1.1,
+                  colors: [
+                    _pages[_currentPage].color.withValues(alpha: 0.18),
+                    LiquidGlassTokens.voidBlack,
+                  ],
+                ),
+              ),
+            ),
+          ),
           PageView.builder(
             controller: _pageController,
             onPageChanged: (index) => setState(() => _currentPage = index),
@@ -67,109 +90,96 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             itemBuilder: (context, index) {
               final page = _pages[index];
               return Padding(
-                padding: const EdgeInsets.all(40),
+                padding: const EdgeInsets.fromLTRB(36, 80, 36, 140),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(30),
-                      decoration: BoxDecoration(
-                        color: page.color.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: page.color.withOpacity(0.2),
-                            blurRadius: 40,
-                            spreadRadius: 10,
-                          )
-                        ],
-                      ),
-                      child: Icon(page.icon, size: 100, color: page.color),
-                    ).animate(key: ValueKey(index)).scale(duration: 600.ms, curve: Curves.easeOutBack).fadeIn(),
-                    const SizedBox(height: 60),
+                    LiquidGlassSurface(
+                      enableBlur: true,
+                      borderRadius: BorderRadius.circular(999),
+                      tint: page.color,
+                      padding: const EdgeInsets.all(36),
+                      child: Icon(page.icon, size: 88, color: page.color),
+                    )
+                        .animate(key: ValueKey(index))
+                        .scale(duration: 600.ms, curve: Curves.easeOutBack)
+                        .fadeIn(),
+                    const SizedBox(height: 48),
                     Text(
                       page.title,
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        letterSpacing: 1.2,
-                      ),
+                      style: LiquidGlassTokens.display(size: 30),
                       textAlign: TextAlign.center,
-                    ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.2),
-                    const SizedBox(height: 24),
+                    ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.15),
+                    const SizedBox(height: 18),
                     Text(
                       page.description,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.white.withOpacity(0.7),
-                        height: 1.5,
+                      style: LiquidGlassTokens.body(
+                        size: 16,
+                        color: Colors.white.withValues(alpha: 0.72),
                       ),
                       textAlign: TextAlign.center,
-                    ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.2),
+                    ).animate().fadeIn(delay: 360.ms).slideY(begin: 0.12),
                   ],
                 ),
               );
             },
           ),
-          
-          // Bottom Controls
           Positioned(
-            bottom: 60,
-            left: 40,
-            right: 40,
+            bottom: 52,
+            left: 28,
+            right: 28,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Indicators
                 Row(
                   children: List.generate(_pages.length, (index) {
-                    return Container(
+                    final active = _currentPage == index;
+                    return AnimatedContainer(
+                      duration: LiquidGlassTokens.springDuration,
+                      curve: LiquidGlassTokens.springCurve,
                       margin: const EdgeInsets.only(right: 8),
-                      width: _currentPage == index ? 24 : 8,
+                      width: active ? 28 : 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: _currentPage == index ? Colors.purpleAccent : Colors.white24,
+                        color: active
+                            ? _pages[_currentPage].color
+                            : Colors.white24,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     );
                   }),
                 ),
-                
-                // Next/Get Started Button
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.purpleAccent,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                  ),
+                const Spacer(),
+                LiquidGlassButton(
+                  label: _currentPage == _pages.length - 1
+                      ? 'Get started'
+                      : 'Next',
+                  accent: _pages[_currentPage].color,
                   onPressed: () {
                     if (_currentPage == _pages.length - 1) {
                       _finishOnboarding();
                     } else {
                       _pageController.nextPage(
-                        duration: const Duration(milliseconds: 400),
-                        curve: Curves.easeInOut,
+                        duration: LiquidGlassTokens.springDuration,
+                        curve: LiquidGlassTokens.springCurve,
                       );
                     }
                   },
-                  child: Text(
-                    _currentPage == _pages.length - 1 ? 'GET STARTED' : 'NEXT',
-                    style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2),
-                  ),
                 ),
               ],
             ),
           ),
-          
-          // Skip Button
           Positioned(
-            top: 60,
-            right: 20,
-            child: TextButton(
+            top: 56,
+            left: 24,
+            child: const BrandLogo(size: 28, showText: false),
+          ),
+          Positioned(
+            top: 52,
+            right: 16,
+            child: LiquidGlassButton(
+              label: 'Skip',
+              style: LiquidGlassButtonStyle.ghost,
               onPressed: _finishOnboarding,
-              child: const Text('SKIP', style: TextStyle(color: Colors.white38, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -191,4 +201,3 @@ class OnboardingData {
     required this.color,
   });
 }
-

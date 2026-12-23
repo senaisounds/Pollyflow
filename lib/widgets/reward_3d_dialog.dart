@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'liquid_glass/liquid_glass.dart';
 
 class Reward3DDialog extends StatefulWidget {
   final String message;
@@ -14,7 +15,8 @@ class Reward3DDialog extends StatefulWidget {
   State<Reward3DDialog> createState() => _Reward3DDialogState();
 }
 
-class _Reward3DDialogState extends State<Reward3DDialog> with SingleTickerProviderStateMixin {
+class _Reward3DDialogState extends State<Reward3DDialog>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
 
   @override
@@ -34,107 +36,103 @@ class _Reward3DDialogState extends State<Reward3DDialog> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
+    final accent = LiquidGlassTokens.accent;
+
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(20),
-      child: Container(
-        height: 400,
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E1E1E).withOpacity(0.9),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.purpleAccent.withOpacity(0.5), width: 2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.purpleAccent.withOpacity(0.3),
-              blurRadius: 20,
-              spreadRadius: 5,
-            )
-          ],
-        ),
-        child: Column(
-          children: [
-            const SizedBox(height: 20),
-            Text(
-              'QUEST COMPLETE!',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
+      child: LiquidGlassCard(
+        animateIn: true,
+        tint: accent,
+        padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+        child: SizedBox(
+          height: 360,
+          child: Column(
+            children: [
+              Text(
+                'QUEST COMPLETE',
+                style: LiquidGlassTokens.caption(color: accent).copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 2.2,
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              '+${widget.points} XP',
-              style: const TextStyle(
-                color: Colors.amberAccent,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
+              const SizedBox(height: 8),
+              Text(
+                '+${widget.points} XP',
+                style: LiquidGlassTokens.monoTime(
+                  color: Colors.amberAccent,
+                  size: 28,
+                ).copyWith(fontWeight: FontWeight.w800),
               ),
-            ),
-            Expanded(
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) {
-                  return Center(
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Giant Glow
-                        Container(
-                          width: 180 + (20 * _controller.value),
-                          height: 180 + (20 * _controller.value),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                Colors.purpleAccent.withOpacity(0.4 * _controller.value),
-                                Colors.transparent,
+              const SizedBox(height: 6),
+              Text(
+                widget.message,
+                textAlign: TextAlign.center,
+                style: LiquidGlassTokens.body(
+                  color: Colors.white.withValues(alpha: 0.7),
+                ),
+              ),
+              Expanded(
+                child: AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, _) {
+                    return Center(
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            width: 180 + (20 * _controller.value),
+                            height: 180 + (20 * _controller.value),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  accent.withValues(
+                                      alpha: 0.4 * _controller.value),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                          Container(
+                            width: 100,
+                            height: 100,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  Colors.white,
+                                  accent,
+                                  Color.lerp(accent, Colors.black, 0.45)!,
+                                ],
+                                stops: const [0.0, 0.4, 1.0],
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: accent.withValues(alpha: 0.55),
+                                  blurRadius: 30,
+                                  spreadRadius: 5,
+                                )
                               ],
                             ),
                           ),
-                        ),
-                        // Central Orb
-                        Container(
-                          width: 100,
-                          height: 100,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const RadialGradient(
-                              colors: [Colors.white, Colors.purpleAccent, Colors.deepPurple],
-                              stops: [0.0, 0.4, 1.0],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.purpleAccent.withOpacity(0.6),
-                                blurRadius: 30,
-                                spreadRadius: 5,
-                              )
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.stars, color: Colors.white, size: 50),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.purpleAccent,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 12),
+                          const Icon(Icons.stars, color: Colors.white, size: 50),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Collect Reward'),
               ),
-            ),
-          ],
+              LiquidGlassButton(
+                label: 'Collect reward',
+                expand: true,
+                icon: Icons.auto_awesome,
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
-

@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import '../../services/haptic_service.dart';
 import '../../theme/liquid_glass_tokens.dart';
 import 'liquid_glass_surface.dart';
 
 enum LiquidGlassButtonStyle { filled, glass, ghost }
 
-/// Primary glass-aware button with spring press feedback.
+/// Primary glass-aware button with spring squash-and-stretch press feedback.
 class LiquidGlassButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -29,13 +28,48 @@ class LiquidGlassButton extends StatefulWidget {
   State<LiquidGlassButton> createState() => _LiquidGlassButtonState();
 }
 
-class _LiquidGlassButtonState extends State<LiquidGlassButton> {
-  bool _pressed = false;
+class _LiquidGlassButtonState extends State<LiquidGlassButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _press;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _press = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _scale = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(begin: 1.0, end: 0.94)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 35,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 0.94, end: 1.03)
+            .chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 40,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.03, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 25,
+      ),
+    ]).animate(_press);
+  }
+
+  @override
+  void dispose() {
+    _press.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final accent = widget.accent ?? LiquidGlassTokens.accent;
     final enabled = widget.onPressed != null;
+    final pressed = _press.value;
 
     Widget content = Row(
       mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
@@ -59,7 +93,7 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton> {
                 : Colors.white,
             fontWeight: FontWeight.w700,
             fontSize: 14,
-            letterSpacing: 0.3,
+            letterSpacing: -0.1,
           ),
         ),
       ],
@@ -71,26 +105,27 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton> {
         button = Container(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
           decoration: BoxDecoration(
-            borderRadius:
-                BorderRadius.circular(LiquidGlassTokens.radiusMd),
+            borderRadius: LiquidGlassTokens.continuousRadius(
+              LiquidGlassTokens.radiusMd,
+            ),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                accent,
-                accent.withValues(alpha: 0.82),
+                Color.lerp(accent, Colors.white, 0.18) ?? accent,
+                accent.withValues(alpha: 0.88),
               ],
             ),
             boxShadow: [
               BoxShadow(
-                color: accent.withValues(alpha: 0.28),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
+                color: accent.withValues(alpha: 0.32),
+                blurRadius: 18,
+                offset: const Offset(0, 7),
               ),
             ],
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.35),
-              width: 0.8,
+              color: Colors.white.withValues(alpha: 0.4),
+              width: 0.9,
             ),
           ),
           child: content,
@@ -99,9 +134,11 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton> {
         button = LiquidGlassSurface(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
           tint: accent,
-          borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
-          // Avoid nested blurs when buttons sit on glass surfaces.
+          borderRadius: LiquidGlassTokens.continuousRadius(
+            LiquidGlassTokens.radiusMd,
+          ),
           enableBlur: false,
+          highlightBias: pressed,
           child: content,
         );
       case LiquidGlassButtonStyle.ghost:
@@ -114,23 +151,19 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton> {
     return Opacity(
       opacity: enabled ? 1 : 0.45,
       child: GestureDetector(
-        onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+        onTapDown: enabled ? (_) => _press.forward(from: 0) : null,
+        onTapCancel: enabled
+            ? () {
+                if (_press.value < 1) _press.reverse();
+              }
+            : null,
         onTapUp: enabled
             ? (_) {
-                setState(() => _pressed = false);
                 HapticService.light();
                 widget.onPressed?.call();
               }
             : null,
-        onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
-        child: button
-            .animate(target: _pressed ? 1 : 0)
-            .scale(
-              begin: const Offset(1, 1),
-              end: const Offset(0.96, 0.96),
-              duration: 120.ms,
-              curve: Curves.easeOut,
-            ),
+        child: ScaleTransition(scale: _scale, child: button),
       ),
     );
   }

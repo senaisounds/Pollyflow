@@ -53,6 +53,8 @@ dependencies:
   share_plus: ^12.0.1
   path_provider: ^2.1.5
   file_picker: ^10.3.9
+  # Web Audio for Focus Soundscapes (Flutter Web only; stubbed elsewhere)
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:

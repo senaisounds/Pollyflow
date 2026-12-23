@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dart:ui'; // For ImageFilter
 import '../models/project.dart';
 import '../models/todo_item.dart';
 import '../models/micro_task.dart';
 import '../services/hive_service.dart';
-import '../theme/liquid_glass_tokens.dart';
 import '../widgets/three_d_viewer.dart';
 import '../widgets/visual_timer.dart';
+import '../widgets/liquid_glass/liquid_glass.dart';
 import '../services/haptic_service.dart';
 import 'package:uuid/uuid.dart';
 
@@ -641,7 +640,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> with SingleTi
       case TimeOfDayCategory.midDay:
         return Colors.blueAccent;
       case TimeOfDayCategory.preBed:
-        return Colors.purpleAccent;
+        return const Color(0xFFA78BFA);
       case TimeOfDayCategory.anytime:
         return Colors.tealAccent;
     }
@@ -1036,19 +1035,17 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> with SingleTi
       floatingActionButton: AnimatedBuilder(
         animation: _tabController,
         builder: (context, _) {
-          return _tabController.index == 0 
-              ? FloatingActionButton(
+          return _tabController.index == 0
+              ? LiquidGlassFab(
+                  icon: Icons.add_rounded,
+                  accent: color,
                   onPressed: _showAddTodoDialog,
-                  backgroundColor: color,
-                  foregroundColor: color.computeLuminance() > 0.5 ? Colors.black : Colors.white,
-                  child: const Icon(Icons.add),
                 )
-              : FloatingActionButton.extended(
+              : LiquidGlassFab(
+                  icon: Icons.edit_rounded,
+                  label: 'Edit project',
+                  accent: color,
                   onPressed: _showEditProjectDialog,
-                  backgroundColor: color,
-                  foregroundColor: color.computeLuminance() > 0.5 ? Colors.black : Colors.white,
-                  icon: const Icon(Icons.edit),
-                  label: const Text('Edit Project'),
                 );
         },
       ),
@@ -1410,16 +1407,12 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> with SingleTi
             _buildMicroTaskList(todo, color),
           ],
           const SizedBox(height: 16),
-          ElevatedButton.icon(
+          LiquidGlassButton(
+            label: 'Complete this task',
+            icon: Icons.check_rounded,
+            accent: color,
+            expand: true,
             onPressed: () => _toggleTodo(todo),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: color,
-              foregroundColor: Colors.black,
-              minimumSize: const Size(double.infinity, 45),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            icon: const Icon(Icons.check),
-            label: const Text('COMPLETE THIS TASK', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),

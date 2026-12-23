@@ -18,7 +18,7 @@ class LiquidGlassChip extends StatelessWidget {
     this.icon,
     this.selected = false,
     this.onTap,
-    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    this.padding = const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
   });
 
   @override
@@ -26,21 +26,22 @@ class LiquidGlassChip extends StatelessWidget {
     final accent = color ?? LiquidGlassTokens.accent;
     return AnimatedScale(
       scale: selected ? 1.03 : 1.0,
-      duration: const Duration(milliseconds: 160),
-      curve: Curves.easeOutCubic,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutBack,
       child: LiquidGlassSurface(
         borderRadius: BorderRadius.circular(999),
         padding: padding,
         tint: selected ? accent : Colors.white,
         blurSigma: 12,
-        // Chips are dense and often inside scrollables — skip BackdropFilter.
         enableBlur: false,
-        showSpecular: selected,
+        showSpecular: true,
+        showChromatic: selected,
+        highlightBias: selected ? 0.3 : 0.05,
         border: Border.all(
           color: selected
-              ? accent.withValues(alpha: 0.65)
+              ? accent.withValues(alpha: 0.7)
               : LiquidGlassTokens.glassBorderSoft,
-          width: selected ? 1.2 : 0.8,
+          width: selected ? 1.2 : 0.85,
         ),
         onTap: onTap,
         child: Row(
@@ -48,7 +49,7 @@ class LiquidGlassChip extends StatelessWidget {
           children: [
             if (icon != null) ...[
               Icon(icon, size: 12, color: selected ? accent : Colors.white70),
-              const SizedBox(width: 4),
+              const SizedBox(width: 5),
             ],
             Text(
               label,
@@ -56,7 +57,7 @@ class LiquidGlassChip extends StatelessWidget {
                 color: selected ? Colors.white : Colors.white70,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.2,
+                letterSpacing: 0.15,
               ),
             ),
           ],

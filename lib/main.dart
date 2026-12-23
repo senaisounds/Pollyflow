@@ -20,6 +20,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart'; 
 
 import 'services/error_service.dart';
+import 'theme/ambient_glass_mood.dart';
+import 'theme/liquid_glass_tokens.dart';
 
 void main() async {
   // Capture global synchronous errors
@@ -133,20 +135,22 @@ class BubbleApp extends StatelessWidget {
           builder: (context, box, _) {
             final settings = hiveService.settings;
             final useDyslexicFont = settings.useOpenDyslexic;
-            
+            final mood = AmbientGlassMood.fromStorage(settings.ambientMoodId);
+            AmbientGlass.apply(mood);
+
             final baseDarkTheme = ThemeData(
               brightness: Brightness.dark,
               scaffoldBackgroundColor: const Color(0xFF0A0B0D),
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFF5EEAD4),
+                seedColor: mood.accent,
                 brightness: Brightness.dark,
-                secondary: const Color(0xFF5EEAD4),
+                secondary: mood.accent,
                 surface: const Color(0xFF12141A),
               ),
               navigationBarTheme: NavigationBarThemeData(
                 backgroundColor: const Color(0xFF1A1D26).withValues(alpha: 0.85),
-                indicatorColor: const Color(0xFF5EEAD4).withValues(alpha: 0.22),
+                indicatorColor: mood.accent.withValues(alpha: 0.22),
               ),
             );
 
@@ -224,16 +228,20 @@ class _AuthWrapperState extends State<AuthWrapper> {
       }
       
       if (_isSyncing) {
-        return const Scaffold(
+        return Scaffold(
+          backgroundColor: LiquidGlassTokens.voidBlack,
           body: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                BrandLogo(size: 60, showText: false),
-                SizedBox(height: 24),
-                CircularProgressIndicator(color: Colors.purpleAccent),
-                SizedBox(height: 16),
-                Text('Syncing with Cloud...', style: TextStyle(color: Colors.white54)),
+                const BrandLogo(size: 60, showText: false),
+                const SizedBox(height: 24),
+                CircularProgressIndicator(color: LiquidGlassTokens.accent),
+                const SizedBox(height: 16),
+                Text(
+                  'Syncing with Cloud...',
+                  style: LiquidGlassTokens.caption(color: Colors.white54),
+                ),
               ],
             ),
           ),

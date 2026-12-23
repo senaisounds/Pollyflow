@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/haptic_service.dart';
-import '../theme/liquid_glass_tokens.dart';
 import '../widgets/brand_logo.dart';
-import '../widgets/liquid_glass/liquid_glass_card.dart';
-import '../widgets/liquid_glass/liquid_glass_button.dart';
+import '../widgets/liquid_glass/liquid_glass.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -50,30 +48,47 @@ class _AuthScreenState extends State<AuthScreen> {
       body: Stack(
         children: [
           // Background
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF121212), Color(0xFF000000)],
-              ),
-            ),
+          ValueListenableBuilder(
+            valueListenable: AmbientGlass.notifier,
+            builder: (context, mood, _) {
+              return AnimatedContainer(
+                duration: LiquidGlassTokens.springDuration,
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.3, -0.55),
+                    radius: 1.2,
+                    colors: [
+                      Color.lerp(mood.backdropTop, mood.accent, 0.18) ??
+                          mood.backdropTop,
+                      mood.backdropMid,
+                      mood.backdropBottom,
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
-          
-          // Animated Bubbles in background
-          ...List.generate(3, (index) => Positioned(
-            top: 100.0 * index,
-            left: index.isEven ? -50 : null,
-            right: index.isOdd ? -50 : null,
-            child: Container(
-              width: 200,
-              height: 200,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: (index == 0 ? Colors.purpleAccent : index == 1 ? Colors.blueAccent : Colors.cyanAccent).withValues(alpha: 0.1),
+          ...List.generate(3, (index) {
+            final mood = AmbientGlass.mood;
+            final color = index == 0
+                ? mood.accent
+                : index == 1
+                    ? mood.glassTint
+                    : mood.accentDim;
+            return Positioned(
+              top: 100.0 * index,
+              left: index.isEven ? -50 : null,
+              right: index.isOdd ? -50 : null,
+              child: Container(
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: color.withValues(alpha: 0.12),
+                ),
               ),
-            ),
-          )),
+            );
+          }),
 
           Center(
             child: SingleChildScrollView(
@@ -107,7 +122,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             obscure: true),
                         const SizedBox(height: 24),
                         if (_isLoading)
-                          const CircularProgressIndicator(
+                          CircularProgressIndicator(
                               color: LiquidGlassTokens.accent)
                         else
                           LiquidGlassButton(
@@ -165,7 +180,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: LiquidGlassTokens.accent),
+          borderSide: BorderSide(color: LiquidGlassTokens.accent),
         ),
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.02),

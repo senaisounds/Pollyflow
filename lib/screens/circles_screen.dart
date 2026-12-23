@@ -1,4 +1,4 @@
- import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -7,6 +7,7 @@ import '../widgets/brand_logo.dart';
 import '../services/hive_service.dart';
 import '../models/circle.dart';
 import '../widgets/dynamic_background.dart';
+import '../widgets/liquid_glass/liquid_glass.dart';
 
 class CirclesScreen extends StatefulWidget {
   const CirclesScreen({super.key});
@@ -21,22 +22,41 @@ class _CirclesScreenState extends State<CirclesScreen> {
     final hiveService = Provider.of<HiveService>(context);
 
     return Scaffold(
-      appBar: AppBar(title: const BrandLogo(size: 28)),
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: const BrandLogo(size: 28),
+      ),
       body: Stack(
         children: [
-          const DynamicBackground(baseColor: Colors.teal),
+          DynamicBackground(baseColor: LiquidGlassTokens.accent),
           ValueListenableBuilder(
             valueListenable: hiveService.circlesBox.listenable(),
             builder: (context, Box<Circle> box, _) {
               if (box.isEmpty) {
-                return const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.groups_outlined, size: 64, color: Colors.grey),
-                      SizedBox(height: 16),
-                      Text('No circles found. They will appear after sync.', style: TextStyle(color: Colors.grey)),
-                    ],
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: LiquidGlassCard(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.groups_outlined,
+                              size: 48, color: LiquidGlassTokens.accent),
+                          const SizedBox(height: 14),
+                          Text(
+                            'No circles yet',
+                            style: LiquidGlassTokens.title(),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'They will appear after sync.',
+                            style: LiquidGlassTokens.caption(),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 );
               }
@@ -44,63 +64,72 @@ class _CirclesScreenState extends State<CirclesScreen> {
               final circles = box.values.toList();
 
               return ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: circles.length + 1, // +1 for the Community Header
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                itemCount: circles.length + 1,
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return _buildCommunityHeader();
                   }
-                  
+
                   final circle = circles[index - 1];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {},
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            // 3D Avatar Area
-                            SizedBox(
-                              width: 60,
-                              height: 60,
-                              child: _Simple3DSphere(
-                                color: Colors.primaries[index % Colors.primaries.length],
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(circle.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                                  const SizedBox(height: 4),
-                                  Text(circle.description, style: TextStyle(color: Colors.grey[400])),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.person, size: 14, color: Colors.grey),
-                                      const SizedBox(width: 4),
-                                      Text('${circle.memberCount} members', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                    ],
+                  final color =
+                      Colors.primaries[index % Colors.primaries.length];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: LiquidGlassSurface(
+                      enableBlur: false,
+                      showChromatic: false,
+                      tint: color,
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: _Simple3DSphere(color: color),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  circle.name,
+                                  style: LiquidGlassTokens.title(size: 15),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  circle.description,
+                                  style: LiquidGlassTokens.caption(
+                                    color: Colors.white70,
                                   ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${circle.memberCount} members',
+                                  style: LiquidGlassTokens.monoTime(
+                                    color: Colors.white54,
+                                    size: 11,
+                                  ),
+                                ),
+                              ],
                             ),
-                            ElevatedButton(
-                              onPressed: () {},
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              child: const Text('Join'),
-                            ),
-                          ],
-                        ),
+                          ),
+                          LiquidGlassButton(
+                            label: 'Join',
+                            style: LiquidGlassButtonStyle.glass,
+                            onPressed: () {},
+                          ),
+                        ],
                       ),
                     ),
-                  ).animate().slideX(begin: 0.2, delay: (100 * index).ms, duration: 400.ms);
+                  )
+                      .animate()
+                      .slideX(
+                        begin: 0.08,
+                        delay: (80 * index).ms,
+                        duration: 360.ms,
+                      );
                 },
               );
             },
@@ -111,70 +140,65 @@ class _CirclesScreenState extends State<CirclesScreen> {
   }
 
   Widget _buildCommunityHeader() {
-    // Random number of "Polymaths" currently focusing
     final activeCount = 124 + Random().nextInt(50);
-    
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.teal.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.tealAccent.withValues(alpha: 0.2)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.tealAccent.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
+    final accent = LiquidGlassTokens.accent;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: LiquidGlassCard(
+        tint: accent,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.sensors, color: accent, size: 20),
                 ),
-                child: const Icon(Icons.sensors, color: Colors.tealAccent, size: 20),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'COMMUNITY BODY DOUBLING',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.5,
-                        color: Colors.tealAccent,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'COMMUNITY BODY DOUBLING',
+                        style: LiquidGlassTokens.caption(color: accent)
+                            .copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.4,
+                          fontSize: 10,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'Focusing Right Now',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                      Text(
+                        'Focusing right now',
+                        style: LiquidGlassTokens.title(size: 16),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Text(
-                '$activeCount',
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.tealAccent,
+                Text(
+                  '$activeCount',
+                  style: LiquidGlassTokens.monoTime(
+                    color: accent,
+                    size: 24,
+                  ).copyWith(fontWeight: FontWeight.w800),
                 ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'You are not alone. There are over 100 people using their Focus Timers right now. Let\'s get it done together!',
+              style: LiquidGlassTokens.body(
+                size: 13,
+                color: Colors.white70,
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'You are not alone. There are over 100 people using their Focus Timers right now. Let\'s get it done together!',
-            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     ).animate().fadeIn().scale(delay: 200.ms);
   }
@@ -188,13 +212,17 @@ class _Simple3DSphere extends StatefulWidget {
   State<_Simple3DSphere> createState() => _Simple3DSphereState();
 }
 
-class _Simple3DSphereState extends State<_Simple3DSphere> with SingleTickerProviderStateMixin {
+class _Simple3DSphereState extends State<_Simple3DSphere>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat(reverse: true);
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    )..repeat(reverse: true);
   }
 
   @override
@@ -236,7 +264,7 @@ class _Simple3DSphereState extends State<_Simple3DSphere> with SingleTickerProvi
             ),
           ),
         );
-      }
+      },
     );
   }
 }

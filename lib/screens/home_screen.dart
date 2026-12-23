@@ -15,6 +15,7 @@ import 'project_detail_screen.dart';
 import 'settings_screen.dart';
 import '../widgets/folder_bubble.dart';
 import '../widgets/dynamic_background.dart';
+import '../widgets/liquid_glass/liquid_glass.dart';
 import '../services/haptic_service.dart';
 import '../services/braindump_service.dart';
 
@@ -704,19 +705,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (_selectedCategory != 'All Folders')
-            FloatingActionButton.small(
-              heroTag: 'braindump_fab',
+            LiquidGlassFab(
+              icon: Icons.psychology_rounded,
+              accent: Colors.tealAccent,
               onPressed: () {
                 HapticService.light();
                 _showBrainDumpDialog();
               },
-              backgroundColor: Colors.tealAccent,
-              foregroundColor: Colors.black,
-              child: const Icon(Icons.psychology),
             ),
-          const SizedBox(height: 16),
-          FloatingActionButton(
-            heroTag: 'home_fab',
+          if (_selectedCategory != 'All Folders') const SizedBox(height: 14),
+          LiquidGlassFab(
+            icon: Icons.add_rounded,
             onPressed: () {
               HapticService.medium();
               if (_selectedCategory == 'All Folders') {
@@ -725,7 +724,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 _addNewProject();
               }
             },
-            child: const Icon(Icons.add),
           ),
         ],
       ),
@@ -735,18 +733,29 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Widget _buildHomeBody(bool isAllFolders, List<String> categories, List<Project> projects) {
     if (!isAllFolders && projects.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.bubble_chart, size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text('No projects in $_selectedCategory yet.'),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _addNewProject,
-              child: const Text('New Project'),
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: LiquidGlassCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.bubble_chart,
+                    size: 48, color: LiquidGlassTokens.accent),
+                const SizedBox(height: 14),
+                Text(
+                  'No projects in $_selectedCategory yet',
+                  textAlign: TextAlign.center,
+                  style: LiquidGlassTokens.title(),
+                ),
+                const SizedBox(height: 16),
+                LiquidGlassButton(
+                  label: 'New project',
+                  icon: Icons.add_rounded,
+                  onPressed: _addNewProject,
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }
@@ -759,42 +768,40 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         return Stack(
           children: [
         DynamicBackground(
-          baseColor: isAllFolders ? Colors.indigo : Colors.deepPurple,
+          baseColor: isAllFolders
+              ? LiquidGlassTokens.deepWork
+              : LiquidGlassTokens.creative,
         ),
         Positioned(
           top: 10,
           left: 10,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white10),
-            ),
+          child: LiquidGlassSurface(
+            enableBlur: true,
+            borderRadius: BorderRadius.circular(999),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   Icons.south,
                   size: 16,
-                  color: _gravityEnabled ? Colors.purpleAccent : Colors.white24,
+                  color: _gravityEnabled
+                      ? LiquidGlassTokens.accent
+                      : Colors.white24,
                 ),
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   'GRAVITY',
-                  style: TextStyle(
-                    color: Colors.white54,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+                  style: LiquidGlassTokens.caption().copyWith(
+                    fontWeight: FontWeight.w800,
                     letterSpacing: 1.2,
+                    fontSize: 10,
                   ),
                 ),
-                const SizedBox(width: 4),
-                Switch(
+                const SizedBox(width: 8),
+                LiquidGlassSwitch(
                   value: _gravityEnabled,
                   onChanged: _toggleGravity,
-                  activeColor: Colors.purpleAccent,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
               ],
             ),
@@ -827,7 +834,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 },
                 child: FolderBubble(
                   name: category,
-                  color: Colors.purpleAccent,
+                  color: LiquidGlassTokens.accent,
                   size: folderSize,
                   onTap: () {
                     HapticService.medium();
