@@ -33,7 +33,7 @@ class BrainDumpService {
       );
     } else if (text.contains('app') || text.contains('code') || text.contains('flutter')) {
       return BrainDumpResult(
-        projectName: 'Polyflow Dev',
+        projectName: 'Bubble Dev',
         description: 'Building the ultimate neurodivergent productivity tool.',
         microTasks: ['Test gravity physics', 'Refine focus timer', 'Upload to TestFlight'],
       );

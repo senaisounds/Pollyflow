@@ -5,6 +5,7 @@ import '../models/project.dart';
 import '../models/todo_item.dart';
 import '../models/micro_task.dart';
 import '../services/hive_service.dart';
+import '../theme/liquid_glass_tokens.dart';
 import '../widgets/three_d_viewer.dart';
 import '../widgets/visual_timer.dart';
 import '../services/haptic_service.dart';
@@ -828,18 +829,25 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> with SingleTi
                 },
               ),
 
-              // Glass Sheet for Details
+              // Liquid Glass sheet for details
               Expanded(
                 child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(LiquidGlassTokens.radiusXl),
+                  ),
                   child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                    filter: LiquidGlassTokens.blurStrong,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.05),
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                        gradient: LiquidGlassTokens.glassGradient(tint: color),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(LiquidGlassTokens.radiusXl),
+                        ),
                         border: Border(
-                          top: BorderSide(color: Colors.white.withValues(alpha: 0.1), width: 1),
+                          top: BorderSide(
+                            color: LiquidGlassTokens.glassBorder,
+                            width: 1.1,
+                          ),
                         ),
                       ),
                       child: Column(

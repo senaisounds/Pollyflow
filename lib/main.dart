@@ -94,7 +94,7 @@ void main() async {
       return;
     }
 
-    runApp(PolyflowApp(isFirebaseConfigured: isFirebaseConfigured));
+    runApp(BubbleApp(isFirebaseConfigured: isFirebaseConfigured));
   }, (error, stack) {
     // Catch async errors from the zone
     debugPrint('Caught by runZonedGuarded: $error');
@@ -105,9 +105,9 @@ void main() async {
   });
 }
 
-class PolyflowApp extends StatelessWidget {
+class BubbleApp extends StatelessWidget {
   final bool isFirebaseConfigured;
-  const PolyflowApp({super.key, required this.isFirebaseConfigured});
+  const BubbleApp({super.key, required this.isFirebaseConfigured});
 
   @override
   Widget build(BuildContext context) {
@@ -136,16 +136,17 @@ class PolyflowApp extends StatelessWidget {
             
             final baseDarkTheme = ThemeData(
               brightness: Brightness.dark,
-              scaffoldBackgroundColor: const Color(0xFF121212),
+              scaffoldBackgroundColor: const Color(0xFF0A0B0D),
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(
-                seedColor: Colors.deepPurple,
+                seedColor: const Color(0xFF5EEAD4),
                 brightness: Brightness.dark,
-                secondary: Colors.tealAccent,
+                secondary: const Color(0xFF5EEAD4),
+                surface: const Color(0xFF12141A),
               ),
               navigationBarTheme: NavigationBarThemeData(
-                backgroundColor: const Color(0xFF1E1E1E),
-                indicatorColor: Colors.deepPurple.withValues(alpha: 0.5),
+                backgroundColor: const Color(0xFF1A1D26).withValues(alpha: 0.85),
+                indicatorColor: const Color(0xFF5EEAD4).withValues(alpha: 0.22),
               ),
             );
 
@@ -156,18 +157,28 @@ class PolyflowApp extends StatelessWidget {
 
             return MaterialApp(
               scaffoldMessengerKey: ErrorService.scaffoldMessengerKey,
-              title: 'Polyflow',
+              title: 'Bubble',
               debugShowCheckedModeBanner: false,
               themeMode: ThemeMode.dark,
+              // On web, skip Google Fonts network fetch on first paint — system
+              // Material fonts are instant; native keeps Poppins/Lexend.
               darkTheme: baseDarkTheme.copyWith(
-                textTheme: useDyslexicFont 
-                    ? GoogleFonts.lexendTextTheme(baseDarkTheme.textTheme)
-                    : GoogleFonts.poppinsTextTheme(baseDarkTheme.textTheme),
+                textTheme: useDyslexicFont
+                    ? (kIsWeb
+                        ? baseDarkTheme.textTheme
+                        : GoogleFonts.lexendTextTheme(baseDarkTheme.textTheme))
+                    : (kIsWeb
+                        ? baseDarkTheme.textTheme
+                        : GoogleFonts.poppinsTextTheme(baseDarkTheme.textTheme)),
               ),
               theme: baseLightTheme.copyWith(
                 textTheme: useDyslexicFont
-                    ? GoogleFonts.lexendTextTheme(baseLightTheme.textTheme)
-                    : GoogleFonts.poppinsTextTheme(baseLightTheme.textTheme),
+                    ? (kIsWeb
+                        ? baseLightTheme.textTheme
+                        : GoogleFonts.lexendTextTheme(baseLightTheme.textTheme))
+                    : (kIsWeb
+                        ? baseLightTheme.textTheme
+                        : GoogleFonts.poppinsTextTheme(baseLightTheme.textTheme)),
               ),
               home: AuthWrapper(isFirebaseConfigured: isFirebaseConfigured),
             );

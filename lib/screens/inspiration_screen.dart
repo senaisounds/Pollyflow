@@ -85,11 +85,13 @@ class _InspirationScreenState extends State<InspirationScreen> {
   void _startTimers() {
     _quoteTimer?.cancel();
     _quoteTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
+      if (!mounted || !TickerMode.of(context)) return;
       _refreshQuote();
     });
     
     _mythTimer?.cancel();
     _mythTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
+      if (!mounted || !TickerMode.of(context)) return;
       _refreshMyth();
     });
   }

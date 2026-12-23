@@ -12,4 +12,7 @@ class HiveTypeIds {
   static const int timeBlock = 10;
   static const int todoPriority = 11;
   static const int timeOfDayCategory = 12;
+  static const int timeBlockKind = 13;
+  static const int templateSlot = 14;
+  static const int dailyTemplate = 15;
 }

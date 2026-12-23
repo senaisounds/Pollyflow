@@ -1,11 +1,11 @@
 {
-    "name": "polyflow",
-    "short_name": "polyflow",
+    "name": "Bubble",
+    "short_name": "Bubble",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0A0B0D",
+    "theme_color": "#5EEAD4",
+    "description": "Bubble — ADHD-friendly focus, schedule, and project bubbles.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

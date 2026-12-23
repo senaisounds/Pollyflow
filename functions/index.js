@@ -1,5 +1,5 @@
 /**
- * Cloud Functions for Polyflow Gamification
+ * Cloud Functions for Bubble Gamification
  * 
  * To deploy:
  * 1. Initialize Firebase in this directory: firebase init functions

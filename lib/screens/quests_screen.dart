@@ -1,15 +1,21 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:uuid/uuid.dart';
 import '../models/time_block.dart';
+import '../models/time_block_kind.dart';
 import '../models/project.dart';
 import '../models/todo_item.dart';
+import '../models/daily_template.dart';
 import '../services/hive_service.dart';
 import '../services/haptic_service.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import '../services/schedule_rollover_service.dart';
 import '../widgets/brand_logo.dart';
-import 'dart:async';
-import 'package:uuid/uuid.dart';
+import '../widgets/liquid_glass/liquid_glass.dart';
+import '../widgets/schedule/active_box_focus_bar.dart';
+import '../widgets/schedule/hour_box_tile.dart';
+import '../widgets/schedule/now_time_indicator.dart';
 
 class QuestsScreen extends StatefulWidget {
   const QuestsScreen({super.key});
@@ -19,23 +25,175 @@ class QuestsScreen extends StatefulWidget {
 }
 
 class _QuestsScreenState extends State<QuestsScreen> {
+  static const double _hourHeight = 100.0;
+
   DateTime _selectedDate = DateTime.now();
   late Timer _nowTimer;
+  /// Isolated live clock — drives only the now-line + focus bar, not the
+  /// whole schedule tree every second.
+  final ValueNotifier<DateTime> _nowNotifier =
+      ValueNotifier<DateTime>(DateTime.now());
+  int _lastStructuralMinute = DateTime.now().minute;
+  int _lastStructuralHour = DateTime.now().hour;
   bool _isEditMode = false;
   String? _draggingBlockId;
+  final ScrollController _scrollController = ScrollController();
+  bool _didInitialScroll = false;
+  int _lastRolloverNoticeCount = 0;
+
+  DateTime get _now => _nowNotifier.value;
 
   @override
   void initState() {
     super.initState();
-    _nowTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
-      if (mounted) setState(() {});
+    _nowTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      // IndexedStack keeps this tab mounted; skip work while offstage.
+      if (!TickerMode.of(context)) return;
+
+      final n = DateTime.now();
+      _nowNotifier.value = n;
+
+      // Soft rollover check every ~30s
+      if (n.second == 0 || n.second == 30) {
+        _runRollover();
+      }
+
+      // Hour labels / isActive / isPast only need minute-level refreshes.
+      if (n.minute != _lastStructuralMinute ||
+          n.hour != _lastStructuralHour) {
+        _lastStructuralMinute = n.minute;
+        _lastStructuralHour = n.hour;
+        setState(() {});
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _ensureDefaultTemplate();
+      _runRollover();
+      _jumpToNow(animated: false);
+      _didInitialScroll = true;
     });
   }
 
   @override
   void dispose() {
     _nowTimer.cancel();
+    _nowNotifier.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  bool get _isSelectedToday =>
+      _selectedDate.year == _now.year &&
+      _selectedDate.month == _now.month &&
+      _selectedDate.day == _now.day;
+
+  Future<void> _runRollover() async {
+    final hive = Provider.of<HiveService>(context, listen: false);
+    final created =
+        await ScheduleRolloverService(hive).processOverdue(now: _now);
+    if (!mounted || created.isEmpty) return;
+    if (created.length != _lastRolloverNoticeCount) {
+      _lastRolloverNoticeCount = created.length;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: LiquidGlassTokens.mist,
+          content: Text(
+            created.length == 1
+                ? 'Carried over “${created.first.title}” to the next open slot'
+                : 'Carried over ${created.length} unfinished boxes',
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _ensureDefaultTemplate() async {
+    final hive = Provider.of<HiveService>(context, listen: false);
+    if (hive.templatesBox.isNotEmpty) return;
+    final projectId =
+        hive.projectsBox.values.isNotEmpty ? hive.projectsBox.values.first.id : null;
+    await hive.saveTemplate(
+      DailyTemplate(
+        id: 'default_focus_day',
+        name: 'Focus Day',
+        slots: [
+          TemplateSlot(
+            title: 'Deep work',
+            startMinuteOfDay: 9 * 60,
+            durationMinutes: 60,
+            kind: TimeBlockKind.deepWork,
+            projectId: projectId,
+          ),
+          TemplateSlot(
+            title: 'Quick win: send reach-out',
+            startMinuteOfDay: 10 * 60 + 5,
+            durationMinutes: 10,
+            kind: TimeBlockKind.micro,
+            projectId: projectId,
+          ),
+          TemplateSlot(
+            title: 'Concept work',
+            startMinuteOfDay: 10 * 60 + 30,
+            durationMinutes: 60,
+            kind: TimeBlockKind.concept,
+            projectId: projectId,
+          ),
+          TemplateSlot(
+            title: 'Break',
+            startMinuteOfDay: 11 * 60 + 30,
+            durationMinutes: 15,
+            kind: TimeBlockKind.breakBlock,
+            projectId: projectId,
+          ),
+          TemplateSlot(
+            title: 'Creative time',
+            startMinuteOfDay: 13 * 60,
+            durationMinutes: 60,
+            kind: TimeBlockKind.creative,
+            projectId: projectId,
+          ),
+          TemplateSlot(
+            title: 'Schedule meeting',
+            startMinuteOfDay: 14 * 60 + 10,
+            durationMinutes: 5,
+            kind: TimeBlockKind.micro,
+            projectId: projectId,
+          ),
+          TemplateSlot(
+            title: 'Health / gym',
+            startMinuteOfDay: 17 * 60,
+            durationMinutes: 45,
+            kind: TimeBlockKind.health,
+            projectId: projectId,
+          ),
+          TemplateSlot(
+            title: 'Free / buffer',
+            startMinuteOfDay: 18 * 60,
+            durationMinutes: 30,
+            kind: TimeBlockKind.free,
+            projectId: projectId,
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _jumpToNow({bool animated = true}) {
+    if (!_scrollController.hasClients) return;
+    final offset =
+        ((_now.hour * _hourHeight) + (_now.minute / 60.0 * _hourHeight) - 120)
+            .clamp(0.0, _scrollController.position.maxScrollExtent);
+    if (animated) {
+      _scrollController.animateTo(
+        offset,
+        duration: LiquidGlassTokens.springDuration,
+        curve: LiquidGlassTokens.springCurve,
+      );
+    } else {
+      _scrollController.jumpTo(offset);
+    }
   }
 
   @override
@@ -43,7 +201,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
     final hiveService = Provider.of<HiveService>(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF121212),
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: false,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -51,7 +210,15 @@ class _QuestsScreenState extends State<QuestsScreen> {
         actions: [
           Row(
             children: [
-              const Text('DRAG', style: TextStyle(color: Colors.white24, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1)),
+              Text(
+                'DRAG',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
+                ),
+              ),
               const SizedBox(width: 4),
               Switch.adaptive(
                 value: _isEditMode,
@@ -59,12 +226,22 @@ class _QuestsScreenState extends State<QuestsScreen> {
                   HapticService.light();
                   setState(() => _isEditMode = v);
                 },
-                activeColor: Colors.tealAccent,
+                activeColor: LiquidGlassTokens.accent,
               ),
             ],
           ),
           IconButton(
-            icon: const Icon(Icons.auto_awesome, color: Colors.tealAccent),
+            icon: const Icon(Icons.view_day_outlined,
+                color: LiquidGlassTokens.accent),
+            tooltip: 'Daily templates',
+            onPressed: () {
+              HapticService.medium();
+              _showTemplatesSheet();
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.auto_awesome,
+                color: LiquidGlassTokens.accent),
             tooltip: 'Auto-Schedule Day',
             onPressed: () {
               HapticService.medium();
@@ -72,7 +249,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.settings_suggest, color: Colors.tealAccent),
+            icon: const Icon(Icons.settings_suggest,
+                color: LiquidGlassTokens.accent),
             tooltip: 'Magic Schedule Settings',
             onPressed: () {
               HapticService.medium();
@@ -81,84 +259,187 @@ class _QuestsScreenState extends State<QuestsScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          _buildDayPicker(),
-          Expanded(
-            child: ValueListenableBuilder(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              LiquidGlassTokens.deepSlate,
+              LiquidGlassTokens.voidBlack,
+            ],
+          ),
+        ),
+        child: Column(
+          children: [
+            _buildDayPicker(),
+            ValueListenableBuilder(
               valueListenable: hiveService.timeBlocksBox.listenable(),
               builder: (context, Box<TimeBlock> box, _) {
-                final blocks = box.values.where((b) => 
-                  b.startTime.year == _selectedDate.year &&
-                  b.startTime.month == _selectedDate.month &&
-                  b.startTime.day == _selectedDate.day
-                ).toList();
+                final blocks = box.values
+                    .where((b) =>
+                        b.startTime.year == _selectedDate.year &&
+                        b.startTime.month == _selectedDate.month &&
+                        b.startTime.day == _selectedDate.day &&
+                        !b.isDismissed)
+                    .toList();
 
-                return _buildTimelineGrid(blocks);
+                return ValueListenableBuilder<DateTime>(
+                  valueListenable: _nowNotifier,
+                  builder: (context, now, _) {
+                    TimeBlock? active;
+                    final isToday = _selectedDate.year == now.year &&
+                        _selectedDate.month == now.month &&
+                        _selectedDate.day == now.day;
+                    if (isToday) {
+                      for (final b in blocks) {
+                        if (b.contains(now) && !b.isCompleted) {
+                          active = b;
+                          break;
+                        }
+                      }
+                    }
+                    final current = active;
+                    final project = current != null
+                        ? hiveService.projectsBox.get(current.projectId)
+                        : null;
+
+                    return ActiveBoxFocusBar(
+                      activeBlock: current,
+                      now: now,
+                      projectColor:
+                          project != null ? Color(project.colorValue) : null,
+                      projectEmoji: project?.emoji,
+                      onJumpToNow: () {
+                        HapticService.selection();
+                        if (!_isSelectedToday) {
+                          setState(() => _selectedDate = DateTime(
+                                now.year,
+                                now.month,
+                                now.day,
+                              ));
+                        }
+                        WidgetsBinding.instance
+                            .addPostFrameCallback((_) => _jumpToNow());
+                      },
+                      onComplete: current == null
+                          ? null
+                          : () {
+                              HapticService.success();
+                              hiveService.updateTimeBlock(
+                                current.copyWith(isCompleted: true),
+                              );
+                            },
+                      onOpen: current == null
+                          ? null
+                          : () => _showEditBlockDialog(current),
+                    );
+                  },
+                );
               },
             ),
-          ),
-        ],
+            Expanded(
+              child: ValueListenableBuilder(
+                valueListenable: hiveService.timeBlocksBox.listenable(),
+                builder: (context, Box<TimeBlock> box, _) {
+                  final blocks = box.values
+                      .where((b) =>
+                          b.startTime.year == _selectedDate.year &&
+                          b.startTime.month == _selectedDate.month &&
+                          b.startTime.day == _selectedDate.day &&
+                          !b.isDismissed)
+                      .toList();
+
+                  if (_didInitialScroll &&
+                      _isSelectedToday &&
+                      !_scrollController.hasClients) {
+                    WidgetsBinding.instance
+                        .addPostFrameCallback((_) => _jumpToNow(animated: false));
+                  }
+
+                  return _buildTimelineGrid(blocks);
+                },
+              ),
+            ),
+          ],
+        ),
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           HapticService.light();
           _showAddTimeBoxDialog();
         },
-        backgroundColor: Colors.tealAccent,
-        child: const Icon(Icons.more_time, color: Colors.black),
+        backgroundColor: LiquidGlassTokens.accent,
+        foregroundColor: Colors.black87,
+        icon: const Icon(Icons.more_time),
+        label: const Text('Box', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
     );
   }
 
   Widget _buildDayPicker() {
-    return Container(
-      height: 90,
-      padding: const EdgeInsets.symmetric(vertical: 12),
+    return SizedBox(
+      height: 96,
       child: ListView.builder(
         physics: const BouncingScrollPhysics(),
         scrollDirection: Axis.horizontal,
-        itemCount: 14, // Show 2 weeks
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: 14,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         itemBuilder: (context, index) {
-          final date = DateTime.now().subtract(Duration(days: DateTime.now().weekday - 1)).add(Duration(days: index));
-          final isSelected = date.year == _selectedDate.year && date.month == _selectedDate.month && date.day == _selectedDate.day;
-          final isToday = date.day == DateTime.now().day && date.month == DateTime.now().month;
+          final date = DateTime.now()
+              .subtract(Duration(days: DateTime.now().weekday - 1))
+              .add(Duration(days: index));
+          final isSelected = date.year == _selectedDate.year &&
+              date.month == _selectedDate.month &&
+              date.day == _selectedDate.day;
+          final isToday = date.year == _now.year &&
+              date.month == _now.month &&
+              date.day == _now.day;
 
-          return GestureDetector(
-            onTap: () {
-              HapticService.selection();
-              setState(() => _selectedDate = date);
-            },
-            child: Container(
-              width: 55,
-              margin: const EdgeInsets.only(right: 12),
-              decoration: BoxDecoration(
-                color: isSelected ? Colors.tealAccent : Colors.white.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(16),
-                border: isToday && !isSelected ? Border.all(color: Colors.tealAccent.withOpacity(0.5)) : null,
+          return Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: LiquidGlassSurface(
+              borderRadius: BorderRadius.circular(16),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              tint: isSelected ? LiquidGlassTokens.accent : Colors.white,
+              blurSigma: 12,
+              enableBlur: false,
+              border: Border.all(
+                color: isSelected
+                    ? LiquidGlassTokens.accent.withValues(alpha: 0.7)
+                    : isToday
+                        ? LiquidGlassTokens.accent.withValues(alpha: 0.4)
+                        : LiquidGlassTokens.glassBorderSoft,
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'][date.weekday - 1],
-                    style: TextStyle(
-                      color: isSelected ? Colors.black : Colors.white54,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+              onTap: () {
+                HapticService.selection();
+                setState(() => _selectedDate = date);
+              },
+              child: SizedBox(
+                width: 36,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
+                          [date.weekday - 1],
+                      style: TextStyle(
+                        color: isSelected ? Colors.white : Colors.white54,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${date.day}',
-                    style: TextStyle(
-                      color: isSelected ? Colors.black : Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                    const SizedBox(height: 4),
+                    Text(
+                      '${date.day}',
+                      style: TextStyle(
+                        color: isSelected ? Colors.white : Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
@@ -168,32 +449,38 @@ class _QuestsScreenState extends State<QuestsScreen> {
   }
 
   Widget _buildTimelineGrid(List<TimeBlock> blocks) {
-    const hourHeight = 100.0;
-    final now = DateTime.now();
-    final isToday = _selectedDate.day == now.day && _selectedDate.month == now.month;
-
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+      controller: _scrollController,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
       child: Stack(
         children: [
-          // Hour lines and labels
           Column(
             children: List.generate(24, (index) {
+              final isCurrentHour = _isSelectedToday && _now.hour == index;
               return SizedBox(
-                height: hourHeight,
+                height: _hourHeight,
                 child: Row(
                   children: [
                     SizedBox(
                       width: 50,
                       child: Text(
                         '${index == 0 ? 12 : index > 12 ? index - 12 : index} ${index >= 12 ? 'PM' : 'AM'}',
-                        style: const TextStyle(color: Colors.white24, fontSize: 10),
+                        style: TextStyle(
+                          color: isCurrentHour
+                              ? LiquidGlassTokens.accent
+                              : Colors.white24,
+                          fontSize: 10,
+                          fontWeight:
+                              isCurrentHour ? FontWeight.w700 : FontWeight.w400,
+                        ),
                       ),
                     ),
                     Expanded(
                       child: Container(
                         height: 1,
-                        color: Colors.white.withOpacity(0.05),
+                        color: Colors.white.withValues(
+                          alpha: isCurrentHour ? 0.14 : 0.05,
+                        ),
                       ),
                     ),
                   ],
@@ -201,165 +488,493 @@ class _QuestsScreenState extends State<QuestsScreen> {
               );
             }),
           ),
-
-          // Now indicator
-          if (isToday)
-            Positioned(
-              top: (now.hour * hourHeight) + (now.minute / 60.0 * hourHeight),
-              left: 50,
-              right: 0,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    height: 2,
-                    decoration: BoxDecoration(
-                      color: Colors.tealAccent,
-                      boxShadow: [
-                        BoxShadow(color: Colors.tealAccent.withOpacity(0.5), blurRadius: 8),
-                      ],
-                    ),
+          if (_isSelectedToday)
+            ValueListenableBuilder<DateTime>(
+              valueListenable: _nowNotifier,
+              builder: (context, now, _) {
+                // Positioned must be a direct Stack child.
+                return Positioned(
+                  top: NowTimeIndicator.topFor(now, _hourHeight),
+                  left: 50,
+                  right: 0,
+                  child: NowTimeIndicator(
+                    now: now,
+                    hourHeight: _hourHeight,
                   ),
-                  Positioned(
-                    left: -5,
-                    top: -4,
-                    child: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(color: Colors.tealAccent, shape: BoxShape.circle),
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
-
-          // Time blocks
-          ...blocks.map((block) {
-            final startOffset = (block.startTime.hour * hourHeight) + (block.startTime.minute / 60.0 * hourHeight);
-            final durationHours = block.endTime.difference(block.startTime).inMinutes / 60.0;
-            final height = durationHours * hourHeight;
-            
-            final hiveService = Provider.of<HiveService>(context, listen: false);
-            final project = hiveService.projectsBox.get(block.projectId);
-            final color = Color(project?.colorValue ?? Colors.tealAccent.value);
-
-            return Positioned(
-              top: startOffset,
-              left: 60,
-              right: 0,
-              child: GestureDetector(
-                onVerticalDragStart: _isEditMode ? (details) {
-                  HapticService.selection();
-                  setState(() {
-                    _draggingBlockId = block.id;
-                  });
-                } : null,
-                onVerticalDragUpdate: _isEditMode ? (details) {
-                  if (_draggingBlockId == block.id) {
-                    final newOffset = startOffset + details.delta.dy;
-                    final newHour = (newOffset / hourHeight).floor();
-                    final newMinute = ((newOffset % hourHeight) / hourHeight * 60).round();
-                    
-                    // Clamp and snap to 5-minute increments
-                    final snappedMinute = (newMinute / 5).round() * 5;
-                    final newStartTime = DateTime(
-                      block.startTime.year,
-                      block.startTime.month,
-                      block.startTime.day,
-                      newHour.clamp(0, 23),
-                      snappedMinute.clamp(0, 59),
-                    );
-                    
-                    if (newStartTime != block.startTime) {
-                      final duration = block.endTime.difference(block.startTime);
-                      final updatedBlock = block.copyWith(
-                        startTime: newStartTime,
-                        endTime: newStartTime.add(duration),
-                      );
-                      hiveService.updateTimeBlock(updatedBlock);
-                    }
-                  }
-                } : null,
-                onVerticalDragEnd: _isEditMode ? (_) {
-                  setState(() => _draggingBlockId = null);
-                  HapticService.light();
-                } : null,
-                onTap: _isEditMode ? null : () => _showEditBlockDialog(block),
-                child: Opacity(
-                  opacity: _draggingBlockId == block.id ? 0.8 : 1.0,
-                  child: Container(
-                    height: height - 2,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: color.withOpacity(_isEditMode ? 0.4 : 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _draggingBlockId == block.id ? Colors.white : color.withOpacity(0.5), 
-                        width: _draggingBlockId == block.id ? 2.5 : 1.5,
-                      ),
-                      boxShadow: _draggingBlockId == block.id ? [
-                        BoxShadow(color: color.withOpacity(0.5), blurRadius: 15, spreadRadius: 2)
-                      ] : null,
-                    ),
-                    child: SingleChildScrollView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              if (project != null) Text(project.emoji, style: const TextStyle(fontSize: 14)),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  block.title,
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (_isEditMode) 
-                                const Icon(Icons.drag_handle, color: Colors.white38, size: 16),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${_formatTime(block.startTime)} - ${_formatTime(block.endTime)}',
-                            style: TextStyle(color: color.withOpacity(0.8), fontSize: 10, fontWeight: FontWeight.w500),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ).animate(target: _isEditMode ? 1 : 0).shimmer(duration: 1000.ms),
-                ),
-              ),
-            );
-          }),
+          ...blocks.map((block) => _positionedBlock(block)),
         ],
       ),
     );
   }
 
-  String _formatTime(DateTime dt) {
-    final hour = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
-    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$hour:${dt.minute.toString().padLeft(2, '0')} $ampm';
+  Widget _positionedBlock(TimeBlock block) {
+    final startOffset = (block.startTime.hour * _hourHeight) +
+        (block.startTime.minute / 60.0 * _hourHeight);
+    final durationHours =
+        block.endTime.difference(block.startTime).inMinutes / 60.0;
+    final height = (durationHours * _hourHeight).clamp(28.0, 2400.0);
+
+    final hiveService = Provider.of<HiveService>(context, listen: false);
+    final project = hiveService.projectsBox.get(block.projectId);
+    final color = Color(project?.colorValue ?? 0xFF5EEAD4);
+    final isActive = _isSelectedToday && block.contains(_now);
+    final isPast = block.endTime.isBefore(_now);
+
+    return Positioned(
+      top: startOffset,
+      left: 60,
+      right: 0,
+      child: HourBoxTile(
+        block: block,
+        height: height,
+        color: color,
+        emoji: project?.emoji,
+        isEditMode: _isEditMode,
+        isDragging: _draggingBlockId == block.id,
+        isActive: isActive,
+        isPast: isPast,
+        onTap: () => _showEditBlockDialog(block),
+        onToggleComplete: () {
+          HapticService.selection();
+          hiveService.updateTimeBlock(
+            block.copyWith(isCompleted: !block.isCompleted),
+          );
+        },
+        onDismissRollover: block.isCarriedOver
+            ? () {
+                HapticService.light();
+                hiveService.updateTimeBlock(
+                  block.copyWith(isDismissed: true),
+                );
+              }
+            : null,
+        onVerticalDragStart: (_) {
+          HapticService.selection();
+          setState(() => _draggingBlockId = block.id);
+        },
+        onVerticalDragUpdate: (details) {
+          if (_draggingBlockId != block.id) return;
+          final newOffset = startOffset + details.delta.dy;
+          var newHour = (newOffset / _hourHeight).floor();
+          final newMinute =
+              ((newOffset % _hourHeight) / _hourHeight * 60).round();
+          var snappedMinute = (newMinute / 5).round() * 5;
+          if (snappedMinute >= 60) {
+            newHour += 1;
+            snappedMinute = 0;
+          }
+          // Stay at end-of-day rather than wrapping hour then clamping to 23:00.
+          if (newHour > 23) {
+            newHour = 23;
+            snappedMinute = 55;
+          } else if (newHour < 0) {
+            newHour = 0;
+            snappedMinute = 0;
+          }
+          final newStartTime = DateTime(
+            block.startTime.year,
+            block.startTime.month,
+            block.startTime.day,
+            newHour,
+            snappedMinute,
+          );
+          if (newStartTime != block.startTime) {
+            final duration = block.endTime.difference(block.startTime);
+            hiveService.updateTimeBlock(
+              block.copyWith(
+                startTime: newStartTime,
+                endTime: newStartTime.add(duration),
+              ),
+            );
+          }
+        },
+        onVerticalDragEnd: (_) {
+          setState(() => _draggingBlockId = null);
+          HapticService.light();
+        },
+      ),
+    );
+  }
+
+  void _showTemplatesSheet() {
+    final hive = Provider.of<HiveService>(context, listen: false);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: LiquidGlassCard(
+            animateIn: true,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            child: ValueListenableBuilder(
+              valueListenable: hive.templatesBox.listenable(),
+              builder: (context, Box<DailyTemplate> box, _) {
+                final templates = box.values.toList()
+                  ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+                final maxHeight =
+                    MediaQuery.of(context).size.height * 0.72;
+                return ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.white24,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
+                      const Text(
+                        'Daily Templates',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'One-tap apply a calm ADHD-friendly day structure.',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.55),
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Flexible(
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: templates.length,
+                          itemBuilder: (context, index) {
+                            final t = templates[index];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: LiquidGlassSurface(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                onTap: () async {
+                                  Navigator.pop(context);
+                                  await hive.applyTemplateToDay(
+                                      t, _selectedDate);
+                                  HapticService.success();
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(this.context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text('Applied “${t.name}”'),
+                                        backgroundColor:
+                                            LiquidGlassTokens.mist,
+                                      ),
+                                    );
+                                  }
+                                },
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.view_day_outlined,
+                                        color: LiquidGlassTokens.accent,
+                                        size: 20),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            t.name,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${t.slots.length} boxes',
+                                            style: TextStyle(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.45),
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Edit',
+                                      icon: const Icon(Icons.edit_outlined,
+                                          color: Colors.white54, size: 18),
+                                      onPressed: () {
+                                        Navigator.pop(context);
+                                        _showTemplateEditor(t);
+                                      },
+                                    ),
+                                    const Icon(Icons.chevron_right,
+                                        color: Colors.white38),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: LiquidGlassButton(
+                              label: 'Save today as template',
+                              style: LiquidGlassButtonStyle.glass,
+                              icon: Icons.save_alt_rounded,
+                              expand: true,
+                              onPressed: () async {
+                                Navigator.pop(context);
+                                final name = await _promptText(
+                                    'Template name', 'My Day');
+                                if (name == null || name.trim().isEmpty) {
+                                  return;
+                                }
+                                await hive.saveDayAsTemplate(
+                                  name: name.trim(),
+                                  day: _selectedDate,
+                                );
+                                HapticService.success();
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      LiquidGlassButton(
+                        label: 'New blank template',
+                        style: LiquidGlassButtonStyle.ghost,
+                        icon: Icons.add,
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _showTemplateEditor(
+                            DailyTemplate(
+                              id: const Uuid().v4(),
+                              name: 'New Template',
+                              slots: const [],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<String?> _promptText(String title, String initial) async {
+    final controller = TextEditingController(text: initial);
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: LiquidGlassTokens.mist,
+        title: Text(title, style: const TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: controller,
+          style: const TextStyle(color: Colors.white),
+          autofocus: true,
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: Colors.white.withValues(alpha: 0.06),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('CANCEL'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('SAVE'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showTemplateEditor(DailyTemplate template) {
+    final hive = Provider.of<HiveService>(context, listen: false);
+    final nameController = TextEditingController(text: template.name);
+    final slots = List<TemplateSlot>.from(template.slots);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
+              child: LiquidGlassCard(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                child: SizedBox(
+                  height: MediaQuery.of(context).size.height * 0.72,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Template Editor',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        style: const TextStyle(color: Colors.white),
+                        controller: nameController,
+                        decoration: InputDecoration(
+                          labelText: 'Name',
+                          labelStyle: const TextStyle(color: Colors.white54),
+                          filled: true,
+                          fillColor: Colors.white.withValues(alpha: 0.05),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ListView.builder(
+                          itemCount: slots.length,
+                          itemBuilder: (context, i) {
+                            final s = slots[i];
+                            final startH = s.startMinuteOfDay ~/ 60;
+                            final startM = s.startMinuteOfDay % 60;
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(s.title,
+                                  style: const TextStyle(color: Colors.white)),
+                              subtitle: Text(
+                                '${s.kind.label} · ${startH.toString().padLeft(2, '0')}:${startM.toString().padLeft(2, '0')} · ${s.durationMinutes}m',
+                                style: const TextStyle(color: Colors.white54),
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.redAccent),
+                                onPressed: () =>
+                                    setModalState(() => slots.removeAt(i)),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: TimeBlockKind.values.map((k) {
+                          return LiquidGlassChip(
+                            label: '+ ${k.label}',
+                            color: k.accent,
+                            icon: k.icon,
+                            onTap: () {
+                              setModalState(() {
+                                final lastEnd = slots.isEmpty
+                                    ? 9 * 60
+                                    : slots.last.startMinuteOfDay +
+                                        slots.last.durationMinutes;
+                                slots.add(
+                                  TemplateSlot(
+                                    title: k.label,
+                                    startMinuteOfDay: lastEnd.clamp(0, 22 * 60),
+                                    durationMinutes: k.defaultMinutes,
+                                    kind: k,
+                                  ),
+                                );
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          if (template.id != 'default_focus_day')
+                            IconButton(
+                              icon: const Icon(Icons.delete_forever_outlined,
+                                  color: Colors.redAccent),
+                              onPressed: () async {
+                                await hive.deleteTemplate(template.id);
+                                if (context.mounted) Navigator.pop(context);
+                              },
+                            ),
+                          const Spacer(),
+                          LiquidGlassButton(
+                            label: 'Save template',
+                            onPressed: () async {
+                              final name = nameController.text.trim();
+                              await hive.saveTemplate(
+                                template.copyWith(
+                                  name: name.isEmpty ? template.name : name,
+                                  slots: slots,
+                                  updatedAt: DateTime.now(),
+                                ),
+                              );
+                              HapticService.success();
+                              if (context.mounted) Navigator.pop(context);
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showAutoScheduleDialog() {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1E1E),
+        backgroundColor: LiquidGlassTokens.mist,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusLg),
+          side: BorderSide(color: LiquidGlassTokens.glassBorderSoft),
+        ),
         title: const Row(
           children: [
-            Icon(Icons.auto_awesome, color: Colors.tealAccent),
+            Icon(Icons.auto_awesome, color: LiquidGlassTokens.accent),
             SizedBox(width: 12),
             Text('Magic Schedule', style: TextStyle(color: Colors.white)),
           ],
         ),
         content: const Text(
-          'I will look at all your open bubbles and create a focused, ADHD-friendly schedule for today. \n\nThis will replace any existing boxes for today.',
+          'I will look at all your open bubbles and create a focused, ADHD-friendly schedule for this day.\n\nThis will replace any existing boxes for the selected day.',
           style: TextStyle(color: Colors.white70),
         ),
         actions: [
@@ -369,14 +984,15 @@ class _QuestsScreenState extends State<QuestsScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.tealAccent,
+              backgroundColor: LiquidGlassTokens.accent,
               foregroundColor: Colors.black,
             ),
             onPressed: () {
               Navigator.pop(context);
               _generateADHDFriendlySchedule();
             },
-            child: const Text('GENERATE', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('GENERATE',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -387,16 +1003,12 @@ class _QuestsScreenState extends State<QuestsScreen> {
     final hiveService = Provider.of<HiveService>(context, listen: false);
     final settings = hiveService.settings;
     final projects = hiveService.projectsBox.values.toList();
-    
-    // 1. Gather all incomplete todos
+
     List<Map<String, dynamic>> allTasks = [];
     for (var project in projects) {
       for (var todo in project.todos) {
         if (!todo.isCompleted) {
-          allTasks.add({
-            'project': project,
-            'todo': todo,
-          });
+          allTasks.add({'project': project, 'todo': todo});
         }
       }
     }
@@ -408,73 +1020,77 @@ class _QuestsScreenState extends State<QuestsScreen> {
       return;
     }
 
-    // 2. Sort by Time of Day, then Due Date, then Priority
     allTasks.sort((a, b) {
       final aTodo = a['todo'] as TodoItem;
       final bTodo = b['todo'] as TodoItem;
-      
-      // 1. Time of Day priority
-      // Map categories to sort order
+
       int getSortOrder(TimeOfDayCategory category) {
         switch (category) {
-          case TimeOfDayCategory.morning: return 0;
-          case TimeOfDayCategory.midDay: return 1;
-          case TimeOfDayCategory.anytime: return 2;
-          case TimeOfDayCategory.preBed: return 3;
+          case TimeOfDayCategory.morning:
+            return 0;
+          case TimeOfDayCategory.midDay:
+            return 1;
+          case TimeOfDayCategory.anytime:
+            return 2;
+          case TimeOfDayCategory.preBed:
+            return 3;
         }
       }
 
       final aOrder = getSortOrder(aTodo.timeOfDay);
       final bOrder = getSortOrder(bTodo.timeOfDay);
-      
       if (aOrder != bOrder) return aOrder.compareTo(bOrder);
-      
-      // 2. Due Date priority
+
       if (aTodo.dueDate != null && bTodo.dueDate == null) return -1;
       if (aTodo.dueDate == null && bTodo.dueDate != null) return 1;
       if (aTodo.dueDate != null && bTodo.dueDate != null) {
         final dateCompare = aTodo.dueDate!.compareTo(bTodo.dueDate!);
         if (dateCompare != 0) return dateCompare;
       }
-      
-      // 3. Priority priority (High = 2, Medium = 1, Low = 0)
       return bTodo.priority.index.compareTo(aTodo.priority.index);
     });
 
-    // 3. Clear existing blocks for the selected day
-    final blocksToRemove = hiveService.timeBlocksBox.values.where((b) => 
-      b.startTime.year == _selectedDate.year &&
-      b.startTime.month == _selectedDate.month &&
-      b.startTime.day == _selectedDate.day
-    ).map((b) => b.id).toList();
-    
+    final blocksToRemove = hiveService.timeBlocksBox.values
+        .where((b) =>
+            b.startTime.year == _selectedDate.year &&
+            b.startTime.month == _selectedDate.month &&
+            b.startTime.day == _selectedDate.day)
+        .map((b) => b.id)
+        .toList();
+
     for (var id in blocksToRemove) {
       await hiveService.deleteTimeBlock(id);
     }
 
-    // 4. Start scheduling
-    // If today, start from next hour. If future, start at preferred start time.
     DateTime startTime;
-    final now = DateTime.now();
-    if (_selectedDate.day == now.day && _selectedDate.month == now.month && _selectedDate.year == now.year) {
-      startTime = DateTime(now.year, now.month, now.day, now.hour + 1, 0);
+    if (_isSelectedToday) {
+      startTime = DateTime(_now.year, _now.month, _now.day, _now.hour + 1);
     } else {
-      startTime = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day, settings.magicScheduleStartTime, 0);
+      startTime = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        settings.magicScheduleStartTime,
+      );
     }
 
-    final taskDuration = Duration(minutes: settings.magicScheduleTaskDuration);
-    final breakDuration = Duration(minutes: settings.magicScheduleBreakDuration);
-    
-    // Schedule based on user preference to avoid overwhelm
-    final tasksToSchedule = allTasks.take(settings.magicScheduleTaskCount).toList();
-    
+    final taskDuration =
+        Duration(minutes: settings.magicScheduleTaskDuration);
+    final breakDuration =
+        Duration(minutes: settings.magicScheduleBreakDuration);
+    final tasksToSchedule =
+        allTasks.take(settings.magicScheduleTaskCount).toList();
+
     for (int i = 0; i < tasksToSchedule.length; i++) {
       final taskData = tasksToSchedule[i];
       final project = taskData['project'] as Project;
       final todo = taskData['todo'] as TodoItem;
-      
       final endTime = startTime.add(taskDuration);
-      
+
+      final kind = taskDuration.inMinutes <= 15
+          ? TimeBlockKind.micro
+          : TimeBlockKind.deepWork;
+
       final block = TimeBlock(
         id: const Uuid().v4(),
         title: todo.title,
@@ -482,12 +1098,27 @@ class _QuestsScreenState extends State<QuestsScreen> {
         todoId: todo.id,
         startTime: startTime,
         endTime: endTime,
+        kind: kind,
       );
-      
+
       await hiveService.updateTimeBlock(block);
-      
-      // Add break block? Or just skip to next start time
-      startTime = endTime.add(breakDuration);
+
+      if (breakDuration.inMinutes > 0) {
+        final breakEnd = endTime.add(breakDuration);
+        await hiveService.updateTimeBlock(
+          TimeBlock(
+            id: const Uuid().v4(),
+            title: 'Break',
+            projectId: project.id,
+            startTime: endTime,
+            endTime: breakEnd,
+            kind: TimeBlockKind.breakBlock,
+          ),
+        );
+        startTime = breakEnd;
+      } else {
+        startTime = endTime;
+      }
     }
 
     HapticService.success();
@@ -495,8 +1126,9 @@ class _QuestsScreenState extends State<QuestsScreen> {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Generated ${tasksToSchedule.length} focused sessions for today!'),
-          backgroundColor: Colors.teal,
+          content: Text(
+              'Generated ${tasksToSchedule.length} focused sessions!'),
+          backgroundColor: LiquidGlassTokens.mist,
         ),
       );
     }
@@ -505,7 +1137,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
   void _showMagicScheduleSettings() {
     final hiveService = Provider.of<HiveService>(context, listen: false);
     final settings = hiveService.settings;
-    
+
     int taskCount = settings.magicScheduleTaskCount;
     int taskDuration = settings.magicScheduleTaskDuration;
     int breakDuration = settings.magicScheduleBreakDuration;
@@ -513,103 +1145,125 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E1E1E),
+      backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) => Padding(
           padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-            left: 24,
-            right: 24,
-            top: 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 8,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.auto_awesome, color: Colors.tealAccent),
-                  SizedBox(width: 12),
-                  Text('Magic Schedule Settings', 
-                    style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text('Personalize how your schedule is built.', 
-                style: TextStyle(color: Colors.white54, fontSize: 14)),
-              const SizedBox(height: 32),
-              
-              _buildSettingSlider(
-                'Tasks per day',
-                '$taskCount tasks',
-                taskCount.toDouble(),
-                1, 12, 11,
-                (val) => setModalState(() => taskCount = val.toInt()),
-              ),
-              
-              _buildSettingSlider(
-                'Focus duration',
-                '$taskDuration mins',
-                taskDuration.toDouble(),
-                15, 90, 5,
-                (val) => setModalState(() => taskDuration = val.toInt()),
-              ),
-              
-              _buildSettingSlider(
-                'Break duration',
-                '$breakDuration mins',
-                breakDuration.toDouble(),
-                0, 60, 12,
-                (val) => setModalState(() => breakDuration = val.toInt()),
-              ),
-
-              _buildSettingSlider(
-                'Preferred start time',
-                '${startTimeHour == 0 ? 12 : startTimeHour > 12 ? startTimeHour - 12 : startTimeHour} ${startTimeHour >= 12 ? 'PM' : 'AM'}',
-                startTimeHour.toDouble(),
-                0, 23, 23,
-                (val) => setModalState(() => startTimeHour = val.toInt()),
-              ),
-
-              const SizedBox(height: 32),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.tealAccent,
-                  foregroundColor: Colors.black,
-                  minimumSize: const Size(double.infinity, 50),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: LiquidGlassCard(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.auto_awesome, color: LiquidGlassTokens.accent),
+                    SizedBox(width: 12),
+                    Text(
+                      'Magic Schedule Settings',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
-                onPressed: () async {
-                  final newSettings = settings.copyWith(
-                    magicScheduleTaskCount: taskCount,
-                    magicScheduleTaskDuration: taskDuration,
-                    magicScheduleBreakDuration: breakDuration,
-                    magicScheduleStartTime: startTimeHour,
-                  );
-                  await hiveService.updateSettings(newSettings);
-                  if (context.mounted) Navigator.pop(context);
-                  HapticService.success();
-                },
-                child: const Text('SAVE SETTINGS', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ],
+                const SizedBox(height: 8),
+                const Text(
+                  'Personalize how your schedule is built.',
+                  style: TextStyle(color: Colors.white54, fontSize: 14),
+                ),
+                const SizedBox(height: 28),
+                _buildSettingSlider(
+                  'Tasks per day',
+                  '$taskCount tasks',
+                  taskCount.toDouble(),
+                  1,
+                  12,
+                  11,
+                  (val) => setModalState(() => taskCount = val.toInt()),
+                ),
+                _buildSettingSlider(
+                  'Focus duration',
+                  '$taskDuration mins',
+                  taskDuration.toDouble(),
+                  5,
+                  90,
+                  17,
+                  (val) => setModalState(() => taskDuration = val.toInt()),
+                ),
+                _buildSettingSlider(
+                  'Break duration',
+                  '$breakDuration mins',
+                  breakDuration.toDouble(),
+                  0,
+                  60,
+                  12,
+                  (val) => setModalState(() => breakDuration = val.toInt()),
+                ),
+                _buildSettingSlider(
+                  'Preferred start time',
+                  '${startTimeHour == 0 ? 12 : startTimeHour > 12 ? startTimeHour - 12 : startTimeHour} ${startTimeHour >= 12 ? 'PM' : 'AM'}',
+                  startTimeHour.toDouble(),
+                  0,
+                  23,
+                  23,
+                  (val) => setModalState(() => startTimeHour = val.toInt()),
+                ),
+                const SizedBox(height: 20),
+                LiquidGlassButton(
+                  label: 'Save settings',
+                  expand: true,
+                  onPressed: () async {
+                    await hiveService.updateSettings(
+                      settings.copyWith(
+                        magicScheduleTaskCount: taskCount,
+                        magicScheduleTaskDuration: taskDuration,
+                        magicScheduleBreakDuration: breakDuration,
+                        magicScheduleStartTime: startTimeHour,
+                      ),
+                    );
+                    if (context.mounted) Navigator.pop(context);
+                    HapticService.success();
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildSettingSlider(String title, String value, double current, double min, double max, int divisions, Function(double) onChanged) {
+  Widget _buildSettingSlider(
+    String title,
+    String value,
+    double current,
+    double min,
+    double max,
+    int divisions,
+    Function(double) onChanged,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(title, style: const TextStyle(color: Colors.white70, fontSize: 14)),
-            Text(value, style: const TextStyle(color: Colors.tealAccent, fontWeight: FontWeight.bold, fontSize: 14)),
+            Text(title,
+                style: const TextStyle(color: Colors.white70, fontSize: 14)),
+            Text(
+              value,
+              style: const TextStyle(
+                color: LiquidGlassTokens.accent,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
           ],
         ),
         Slider(
@@ -617,223 +1271,372 @@ class _QuestsScreenState extends State<QuestsScreen> {
           min: min,
           max: max,
           divisions: divisions,
-          activeColor: Colors.tealAccent,
+          activeColor: LiquidGlassTokens.accent,
           inactiveColor: Colors.white10,
           onChanged: onChanged,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
       ],
     );
   }
 
-  void _showAddTimeBoxDialog() {
+  void _showAddTimeBoxDialog() => _showBlockDialog(null);
 
-    _showBlockDialog(null);
-  }
-
-  void _showEditBlockDialog(TimeBlock block) {
-    _showBlockDialog(block);
-  }
+  void _showEditBlockDialog(TimeBlock block) => _showBlockDialog(block);
 
   void _showBlockDialog(TimeBlock? existingBlock) {
     final hiveService = Provider.of<HiveService>(context, listen: false);
     final projects = hiveService.projectsBox.values.toList();
-    
-    String title = existingBlock?.title ?? '';
-    String? selectedProjectId = existingBlock?.projectId ?? (projects.isNotEmpty ? projects.first.id : null);
-    String? selectedTodoId = existingBlock?.todoId;
 
-    TimeOfDay startTime = existingBlock != null 
-        ? TimeOfDay.fromDateTime(existingBlock.startTime) 
+    final titleController =
+        TextEditingController(text: existingBlock?.title ?? '');
+    final reflectionController =
+        TextEditingController(text: existingBlock?.reflectionNote ?? '');
+    String? selectedProjectId =
+        existingBlock?.projectId ?? (projects.isNotEmpty ? projects.first.id : null);
+    String? selectedTodoId = existingBlock?.todoId;
+    TimeBlockKind kind = existingBlock?.kind ?? TimeBlockKind.deepWork;
+    int durationPreset = existingBlock?.durationMinutes ?? kind.defaultMinutes;
+
+    TimeOfDay startTime = existingBlock != null
+        ? TimeOfDay.fromDateTime(existingBlock.startTime)
         : TimeOfDay(hour: DateTime.now().hour, minute: 0);
-    TimeOfDay endTime = existingBlock != null 
-        ? TimeOfDay.fromDateTime(existingBlock.endTime) 
-        : TimeOfDay(hour: DateTime.now().hour + 1, minute: 0);
+    TimeOfDay endTime = existingBlock != null
+        ? TimeOfDay.fromDateTime(existingBlock.endTime)
+        : TimeOfDay(
+            hour: (DateTime.now().hour + (kind.defaultMinutes ~/ 60))
+                .clamp(0, 23),
+            minute: kind.defaultMinutes % 60,
+          );
+
+    void applyDuration(int minutes, void Function(void Function()) setModal) {
+      durationPreset = minutes;
+      final startMinutes = startTime.hour * 60 + startTime.minute;
+      final endMinutes = (startMinutes + minutes).clamp(0, 24 * 60 - 1);
+      setModal(() {
+        endTime = TimeOfDay(hour: endMinutes ~/ 60, minute: endMinutes % 60);
+      });
+    }
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1E1E1E),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      backgroundColor: Colors.transparent,
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) {
           if (projects.isEmpty) {
             return const Padding(
-              padding: EdgeInsets.all(32.0),
-              child: Center(child: Text('Please create a project first!', style: TextStyle(color: Colors.white))),
+              padding: EdgeInsets.all(32),
+              child: LiquidGlassCard(
+                child: Center(
+                  child: Text(
+                    'Please create a project first!',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ),
             );
           }
-          final selectedProject = projects.firstWhere((p) => p.id == selectedProjectId, orElse: () => projects.first);
+          final selectedProject = projects.firstWhere(
+            (p) => p.id == selectedProjectId,
+            orElse: () => projects.first,
+          );
           final availableTodos = selectedProject.todos;
 
           return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 24, right: 24, top: 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(existingBlock == null ? 'New Time Box' : 'Edit Time Box', 
-                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 24),
-                TextField(
-                  style: const TextStyle(color: Colors.white),
-                  decoration: InputDecoration(
-                    hintText: 'What are you boxing?',
-                    hintStyle: const TextStyle(color: Colors.white24),
-                    filled: true,
-                    fillColor: Colors.white.withOpacity(0.05),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                  ),
-                  onChanged: (v) => title = v,
-                  controller: TextEditingController(text: title),
-                ),
-                const SizedBox(height: 24),
-                const Text('Step 1: Select Project', style: TextStyle(color: Colors.white54, fontSize: 12)),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 50,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: projects.length,
-                    itemBuilder: (context, index) {
-                      final p = projects[index];
-                      final isSelected = selectedProjectId == p.id;
-                      return GestureDetector(
-                        onTap: () {
-                          setModalState(() {
-                            selectedProjectId = p.id;
-                            selectedTodoId = null; // Reset todo when project changes
-                          });
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.only(right: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: Color(p.colorValue).withOpacity(isSelected ? 0.3 : 0.05),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Color(p.colorValue).withOpacity(isSelected ? 1 : 0.2)),
-                          ),
-                          child: Row(
-                            children: [
-                              Text(p.emoji),
-                              const SizedBox(width: 8),
-                              Text(p.name, style: TextStyle(color: isSelected ? Colors.white : Colors.white54, fontSize: 12)),
-                            ],
-                          ),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: LiquidGlassCard(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      existingBlock == null ? 'New Time Box' : 'Edit Time Box',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      style: const TextStyle(color: Colors.white),
+                      controller: titleController,
+                      decoration: InputDecoration(
+                        hintText: 'What are you boxing?',
+                        hintStyle: const TextStyle(color: Colors.white24),
+                        filled: true,
+                        fillColor: Colors.white.withValues(alpha: 0.05),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
                         ),
-                      );
-                    },
-                  ),
-                ),
-                if (availableTodos.isNotEmpty) ...[
-                  const SizedBox(height: 24),
-                  const Text('Step 2: Pick a Task (Optional)', style: TextStyle(color: Colors.white54, fontSize: 12)),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 40,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: availableTodos.length,
-                      itemBuilder: (context, index) {
-                        final todo = availableTodos[index];
-                        final isSelected = selectedTodoId == todo.id;
-                        final projectColor = Color(selectedProject.colorValue);
-                        
-                        return GestureDetector(
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Box kind',
+                        style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: TimeBlockKind.values.map((k) {
+                        return LiquidGlassChip(
+                          label: k.label,
+                          color: k.accent,
+                          icon: k.icon,
+                          selected: kind == k,
                           onTap: () {
                             setModalState(() {
-                              selectedTodoId = isSelected ? null : todo.id;
-                              if (selectedTodoId != null) {
-                                title = todo.title;
-                              }
+                              kind = k;
+                              applyDuration(k.defaultMinutes, setModalState);
                             });
                           },
-                          child: Container(
-                            margin: const EdgeInsets.only(right: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: isSelected ? projectColor.withOpacity(0.5) : Colors.white.withOpacity(0.05),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: isSelected ? projectColor : Colors.white10),
-                            ),
-                            child: Center(
-                              child: Text(
-                                todo.title,
-                                style: TextStyle(
-                                  color: isSelected ? Colors.white : Colors.white70,
-                                  fontSize: 12,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                ),
-                              ),
-                            ),
-                          ),
                         );
-                      },
+                      }).toList(),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildTimePickerField('Start', startTime, () async {
-                        final picked = await showTimePicker(context: context, initialTime: startTime);
-                        if (picked != null) setModalState(() => startTime = picked);
-                      }),
+                    const SizedBox(height: 16),
+                    const Text('Duration',
+                        style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final m in [5, 10, 15, 30, 45, 60, 90])
+                          LiquidGlassChip(
+                            label: '${m}m',
+                            color: LiquidGlassTokens.accent,
+                            selected: durationPreset == m,
+                            onTap: () =>
+                                applyDuration(m, setModalState),
+                          ),
+                      ],
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _buildTimePickerField('End', endTime, () async {
-                        final picked = await showTimePicker(context: context, initialTime: endTime);
-                        if (picked != null) setModalState(() => endTime = picked);
-                      }),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 32),
-                Row(
-                  children: [
-                    if (existingBlock != null)
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                        onPressed: () {
-                          hiveService.deleteTimeBlock(existingBlock.id);
-                          Navigator.pop(context);
+                    const SizedBox(height: 20),
+                    const Text('Step 1: Select Project',
+                        style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 50,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: projects.length,
+                        itemBuilder: (context, index) {
+                          final p = projects[index];
+                          final isSelected = selectedProjectId == p.id;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: LiquidGlassChip(
+                              label: '${p.emoji} ${p.name}',
+                              color: Color(p.colorValue),
+                              selected: isSelected,
+                              onTap: () {
+                                setModalState(() {
+                                  selectedProjectId = p.id;
+                                  selectedTodoId = null;
+                                });
+                              },
+                            ),
+                          );
                         },
                       ),
-                    const Spacer(),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.tealAccent,
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    if (availableTodos.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      const Text('Step 2: Pick a Task (Optional)',
+                          style:
+                              TextStyle(color: Colors.white54, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 40,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: availableTodos.length,
+                          itemBuilder: (context, index) {
+                            final todo = availableTodos[index];
+                            final isSelected = selectedTodoId == todo.id;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: LiquidGlassChip(
+                                label: todo.title,
+                                color: Color(selectedProject.colorValue),
+                                selected: isSelected,
+                                onTap: () {
+                                  setModalState(() {
+                                    selectedTodoId =
+                                        isSelected ? null : todo.id;
+                                    if (selectedTodoId != null) {
+                                      titleController.text = todo.title;
+                                    }
+                                  });
+                                },
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                      onPressed: () {
-                        if (title.isEmpty || selectedProjectId == null) return;
-                        
-                        final startDT = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day, startTime.hour, startTime.minute);
-                        final endDT = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day, endTime.hour, endTime.minute);
-                        
-                        final block = TimeBlock(
-                          id: existingBlock?.id ?? const Uuid().v4(),
-                          title: title,
-                          projectId: selectedProjectId!,
-                          todoId: selectedTodoId,
-                          startTime: startDT,
-                          endTime: endDT,
-                        );
-                        
-                      hiveService.updateTimeBlock(block);
-                      HapticService.success();
-                      Navigator.pop(context);
-                    },
-                      child: Text(existingBlock == null ? 'CREATE BOX' : 'SAVE CHANGES', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ],
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildTimePickerField('Start', startTime,
+                              () async {
+                            final picked = await showTimePicker(
+                              context: context,
+                              initialTime: startTime,
+                            );
+                            if (picked != null) {
+                              setModalState(() => startTime = picked);
+                              applyDuration(durationPreset, setModalState);
+                            }
+                          }),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: _buildTimePickerField('End', endTime,
+                              () async {
+                            final picked = await showTimePicker(
+                              context: context,
+                              initialTime: endTime,
+                            );
+                            if (picked != null) {
+                              setModalState(() {
+                                endTime = picked;
+                                final startM =
+                                    startTime.hour * 60 + startTime.minute;
+                                final endM =
+                                    endTime.hour * 60 + endTime.minute;
+                                durationPreset =
+                                    (endM - startM).clamp(5, 12 * 60);
+                              });
+                            }
+                          }),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    const Text('5-minute reflection',
+                        style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      style: const TextStyle(color: Colors.white),
+                      maxLines: 2,
+                      controller: reflectionController,
+                      decoration: InputDecoration(
+                        hintText: 'What worked? What felt sticky?',
+                        hintStyle: const TextStyle(color: Colors.white24),
+                        filled: true,
+                        fillColor: Colors.white.withValues(alpha: 0.05),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        if (existingBlock != null) ...[
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline,
+                                color: Colors.redAccent),
+                            onPressed: () {
+                              hiveService.deleteTimeBlock(existingBlock.id);
+                              Navigator.pop(context);
+                            },
+                          ),
+                          if (!existingBlock.isCompleted)
+                            IconButton(
+                              tooltip: 'Mark done',
+                              icon: Icon(
+                                Icons.check_circle_outline,
+                                color: LiquidGlassTokens.accent,
+                              ),
+                              onPressed: () {
+                                hiveService.updateTimeBlock(
+                                  existingBlock.copyWith(isCompleted: true),
+                                );
+                                HapticService.success();
+                                Navigator.pop(context);
+                              },
+                            ),
+                          if (existingBlock.isCarriedOver)
+                            TextButton(
+                              onPressed: () {
+                                hiveService.updateTimeBlock(
+                                  existingBlock.copyWith(isDismissed: true),
+                                );
+                                Navigator.pop(context);
+                              },
+                              child: const Text('Dismiss',
+                                  style: TextStyle(color: Colors.white54)),
+                            ),
+                        ],
+                        const Spacer(),
+                        LiquidGlassButton(
+                          label: existingBlock == null
+                              ? 'Create box'
+                              : 'Save changes',
+                          onPressed: () {
+                            final title = titleController.text.trim();
+                            final reflection =
+                                reflectionController.text.trim();
+                            if (title.isEmpty || selectedProjectId == null) {
+                              return;
+                            }
+                            final startDT = DateTime(
+                              _selectedDate.year,
+                              _selectedDate.month,
+                              _selectedDate.day,
+                              startTime.hour,
+                              startTime.minute,
+                            );
+                            var endDT = DateTime(
+                              _selectedDate.year,
+                              _selectedDate.month,
+                              _selectedDate.day,
+                              endTime.hour,
+                              endTime.minute,
+                            );
+                            if (!endDT.isAfter(startDT)) {
+                              endDT = startDT.add(
+                                Duration(minutes: kind.defaultMinutes),
+                              );
+                            }
+
+                            final block = TimeBlock(
+                              id: existingBlock?.id ?? const Uuid().v4(),
+                              title: title,
+                              projectId: selectedProjectId!,
+                              todoId: selectedTodoId,
+                              startTime: startDT,
+                              endTime: endDT,
+                              kind: kind,
+                              reflectionNote:
+                                  reflection.isEmpty ? null : reflection,
+                              isCompleted: existingBlock?.isCompleted ?? false,
+                              rolledFromId: existingBlock?.rolledFromId,
+                              isDismissed: existingBlock?.isDismissed ?? false,
+                              hasRolledOver:
+                                  existingBlock?.hasRolledOver ?? false,
+                            );
+
+                            hiveService.updateTimeBlock(block);
+                            HapticService.success();
+                            Navigator.pop(context);
+                          },
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 32),
-              ],
+              ),
             ),
           );
         },
@@ -841,24 +1644,26 @@ class _QuestsScreenState extends State<QuestsScreen> {
     );
   }
 
-  Widget _buildTimePickerField(String label, TimeOfDay time, VoidCallback onTap) {
+  Widget _buildTimePickerField(
+    String label,
+    TimeOfDay time,
+    VoidCallback onTap,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+        Text(label,
+            style: const TextStyle(color: Colors.white54, fontSize: 12)),
         const SizedBox(height: 8),
-        InkWell(
+        LiquidGlassSurface(
           onTap: onTap,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
           borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              _formatTimeOfDay(time),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          child: Text(
+            _formatTimeOfDay(time),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ),
