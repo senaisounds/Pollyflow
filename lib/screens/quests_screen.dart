@@ -49,7 +49,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
     _nowTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       // IndexedStack keeps this tab mounted; skip work while offstage.
-      if (!TickerMode.valuesOf(context).enabled) return;
+      if (!TickerMode.of(context)) return;
 
       final n = DateTime.now();
       _nowNotifier.value = n;
@@ -226,7 +226,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                   HapticService.light();
                   setState(() => _isEditMode = v);
                 },
-                activeThumbColor: LiquidGlassTokens.accent,
+                activeColor: LiquidGlassTokens.accent,
               ),
             ],
           ),
