@@ -28,13 +28,16 @@ class AppSettingsAdapter extends TypeAdapter<AppSettings> {
       magicScheduleTaskDuration: fields[8] == null ? 45 : fields[8] as int,
       magicScheduleBreakDuration: fields[9] == null ? 15 : fields[9] as int,
       magicScheduleStartTime: fields[10] == null ? 9 : fields[10] as int,
+      ambientMoodId:
+          fields[11] == null ? 'calmTeal' : fields[11] as String,
+      checkOffSounds: fields[12] == null ? false : fields[12] as bool,
     );
   }
 
   @override
   void write(BinaryWriter writer, AppSettings obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(13)
       ..writeByte(0)
       ..write(obj.satelliteMode)
       ..writeByte(1)
@@ -56,7 +59,11 @@ class AppSettingsAdapter extends TypeAdapter<AppSettings> {
       ..writeByte(9)
       ..write(obj.magicScheduleBreakDuration)
       ..writeByte(10)
-      ..write(obj.magicScheduleStartTime);
+      ..write(obj.magicScheduleStartTime)
+      ..writeByte(11)
+      ..write(obj.ambientMoodId)
+      ..writeByte(12)
+      ..write(obj.checkOffSounds);
   }
 
   @override

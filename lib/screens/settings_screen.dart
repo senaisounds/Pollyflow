@@ -5,7 +5,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/hive_service.dart';
 import '../services/auth_service.dart';
 import '../models/app_settings.dart';
+import '../theme/ambient_glass_mood.dart';
 import '../widgets/brand_logo.dart';
+import '../widgets/liquid_glass/ambient_mood_picker.dart';
 import '../services/backup_service.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -204,6 +206,25 @@ class SettingsScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(24),
             children: [
+              _buildSectionHeader('Ambient Glass Mood'),
+              const SizedBox(height: 8),
+              Text(
+                'Shift backdrop, accent tint, and glass highlights',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              AmbientMoodPicker(
+                selectedId: AmbientGlassMoodIdX.fromStorage(settings.ambientMoodId),
+                onSelected: (mood) {
+                  AmbientGlass.apply(mood);
+                  _handleUpdate(
+                    context,
+                    hiveService,
+                    settings.copyWith(ambientMoodId: mood.id.storageId),
+                  );
+                },
+              ),
+              const SizedBox(height: 32),
               _buildSectionHeader('Visual Modes'),
               const SizedBox(height: 16),
               _buildSettingTile(
@@ -226,7 +247,7 @@ class SettingsScreen extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 32),
-              _buildSectionHeader('Animations'),
+              _buildSectionHeader('Animations & Sound'),
               const SizedBox(height: 16),
               _buildSettingTile(
                 context,
@@ -245,6 +266,16 @@ class SettingsScreen extends StatelessWidget {
                 value: settings.showBackgroundGlow,
                 onChanged: (value) {
                   _handleUpdate(context, hiveService, settings.copyWith(showBackgroundGlow: value));
+                },
+              ),
+              const SizedBox(height: 16),
+              _buildSettingTile(
+                context,
+                title: 'Check-off Chime',
+                subtitle: 'Gentle Web chime when you complete a box (off by default)',
+                value: settings.checkOffSounds,
+                onChanged: (value) {
+                  _handleUpdate(context, hiveService, settings.copyWith(checkOffSounds: value));
                 },
               ),
               const SizedBox(height: 32),

@@ -1,8 +1,13 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
+import 'ambient_glass_mood.dart';
+
 /// Design tokens for Bubble's Apple Liquid Glass language.
 /// Calm, tactile, ADHD-friendly — no purple glow defaults.
+///
+/// Accent / glass tint track [AmbientGlass.mood] so mood switches propagate
+/// without rewriting every call site. Atmosphere blacks stay stable.
 class LiquidGlassTokens {
   LiquidGlassTokens._();
 
@@ -17,10 +22,13 @@ class LiquidGlassTokens {
   static const Color specular = Color(0x66FFFFFF);
   static const Color ambientShadow = Color(0x66000000);
 
-  // Accents — precision watch / TARS calm cyan-steel
-  static const Color accent = Color(0xFF5EEAD4);
-  static const Color accentDim = Color(0xFF2DD4BF);
-  static const Color accentMuted = Color(0x335EEAD4);
+  // Accents — resolve from Ambient Glass Mood (Calm Teal default)
+  static Color get accent => AmbientGlass.mood.accent;
+  static Color get accentDim => AmbientGlass.mood.accentDim;
+  static Color get accentMuted => AmbientGlass.mood.accent.withValues(alpha: 0.2);
+  static Color get glassTint => AmbientGlass.mood.glassTint;
+  static Color get specularMood => AmbientGlass.mood.specularHighlight;
+
   static const Color nowLine = Color(0xFFFF3B4A);
   static const Color nowGlow = Color(0x66FF3B4A);
   static const Color carriedPill = Color(0xFF94A3B8);
@@ -41,6 +49,10 @@ class LiquidGlassTokens {
   static const Duration springDuration = Duration(milliseconds: 480);
   static const Curve springCurve = Curves.easeOutCubic;
 
+  /// Bouncy tactile spring for nav / check-off micro-interactions.
+  static const Duration bounceDuration = Duration(milliseconds: 520);
+  static const Curve bounceCurve = Curves.easeOutBack;
+
   static ImageFilter get blur =>
       ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma);
 
@@ -48,7 +60,7 @@ class LiquidGlassTokens {
       ImageFilter.blur(sigmaX: blurSigmaStrong, sigmaY: blurSigmaStrong);
 
   static LinearGradient glassGradient({Color? tint}) {
-    final t = tint ?? Colors.white;
+    final t = tint ?? AmbientGlass.mood.glassTint;
     return LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
@@ -65,7 +77,7 @@ class LiquidGlassTokens {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          Colors.white.withValues(alpha: 0.35),
+          AmbientGlass.mood.specularHighlight.withValues(alpha: 0.45),
           Colors.white.withValues(alpha: 0.0),
         ],
         stops: const [0.0, 0.18],
@@ -85,4 +97,29 @@ class LiquidGlassTokens {
             spreadRadius: -2,
           ),
       ];
+
+  /// Elevated peel shadow while dragging Hour Boxes.
+  static List<BoxShadow> peelShadow({Color? glow}) => [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.55),
+          blurRadius: 28,
+          offset: const Offset(0, 18),
+          spreadRadius: -6,
+        ),
+        BoxShadow(
+          color: (glow ?? accent).withValues(alpha: 0.22),
+          blurRadius: 22,
+          offset: const Offset(0, 8),
+          spreadRadius: -2,
+        ),
+      ];
+
+  static LinearGradient moodBackdrop([AmbientGlassMood? mood]) {
+    final m = mood ?? AmbientGlass.mood;
+    return LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [m.backdropTop, m.backdropMid, m.backdropBottom],
+    );
+  }
 }

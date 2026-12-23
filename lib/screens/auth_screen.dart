@@ -107,7 +107,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             obscure: true),
                         const SizedBox(height: 24),
                         if (_isLoading)
-                          const CircularProgressIndicator(
+                          CircularProgressIndicator(
                               color: LiquidGlassTokens.accent)
                         else
                           LiquidGlassButton(
@@ -165,7 +165,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: LiquidGlassTokens.accent),
+          borderSide: BorderSide(color: LiquidGlassTokens.accent),
         ),
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.02),
