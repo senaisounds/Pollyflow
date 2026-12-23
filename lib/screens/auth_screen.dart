@@ -91,7 +91,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: Column(
                       children: [
                         Text(
-                          _isLogin ? 'Welcome Back' : 'Join Polyflow',
+                          _isLogin ? 'Welcome Back' : 'Join Bubble',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 24,

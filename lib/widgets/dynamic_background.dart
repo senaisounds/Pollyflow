@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 
+/// Soft atmospheric wash behind the home bubble canvas.
+///
+/// Uses cheap radial gradients instead of [MaskFilter.blur] CustomPaint,
+/// which was a major GPU cost on Flutter Web (especially mobile browsers).
 class DynamicBackground extends StatefulWidget {
   final Color baseColor;
   const DynamicBackground({super.key, this.baseColor = Colors.deepPurple});
@@ -9,7 +13,8 @@ class DynamicBackground extends StatefulWidget {
   State<DynamicBackground> createState() => _DynamicBackgroundState();
 }
 
-class _DynamicBackgroundState extends State<DynamicBackground> with SingleTickerProviderStateMixin {
+class _DynamicBackgroundState extends State<DynamicBackground>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
 
   @override
@@ -17,7 +22,7 @@ class _DynamicBackgroundState extends State<DynamicBackground> with SingleTicker
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 15),
+      duration: const Duration(seconds: 22),
     )..repeat();
   }
 
@@ -33,52 +38,81 @@ class _DynamicBackgroundState extends State<DynamicBackground> with SingleTicker
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, child) {
-          return TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: widget.baseColor),
-            duration: const Duration(seconds: 2),
-            builder: (context, color, child) {
-              return CustomPaint(
-                painter: LavaLampPainter(
-                  animationValue: _controller.value,
-                  baseColor: color ?? widget.baseColor,
+          final t = _controller.value * 2 * pi;
+          final dx1 = cos(t) * 0.04;
+          final dy1 = sin(t) * 0.05;
+          final dx2 = cos(t + 2.1) * 0.05;
+          final dy2 = sin(t + 1.3) * 0.04;
+
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.lerp(
+                        const Color(0xFF141821),
+                        widget.baseColor,
+                        0.22,
+                      ) ??
+                      widget.baseColor,
+                  const Color(0xFF0A0B0D),
+                  Color.lerp(
+                        const Color(0xFF0D1218),
+                        widget.baseColor,
+                        0.12,
+                      ) ??
+                      const Color(0xFF0D1218),
+                ],
+              ),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Align(
+                  alignment: Alignment( -0.35 + dx1, -0.45 + dy1),
+                  child: _blob(
+                    color: widget.baseColor.withValues(alpha: 0.18),
+                    size: 280,
+                  ),
                 ),
-                child: Container(),
-              );
-            },
+                Align(
+                  alignment: Alignment(0.55 + dx2, 0.35 + dy2),
+                  child: _blob(
+                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.10),
+                    size: 320,
+                  ),
+                ),
+                Align(
+                  alignment: Alignment(-0.6 + dx2, 0.65 + dy1),
+                  child: _blob(
+                    color: const Color(0xFFF472B6).withValues(alpha: 0.08),
+                    size: 240,
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
     );
   }
-}
 
-class LavaLampPainter extends CustomPainter {
-  final double animationValue;
-  final Color baseColor;
-
-  LavaLampPainter({required this.animationValue, required this.baseColor});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 80);
-
-    // Draw three large moving blobs
-    _drawBlob(canvas, size, paint, 0.4, 0.3, 180, 0.0, baseColor.withOpacity(0.15));
-    _drawBlob(canvas, size, paint, 0.7, 0.6, 220, 0.3, Colors.tealAccent.withOpacity(0.1));
-    _drawBlob(canvas, size, paint, 0.2, 0.8, 200, 0.7, Colors.pinkAccent.withOpacity(0.1));
+  Widget _blob({required Color color, required double size}) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              color,
+              color.withValues(alpha: 0),
+            ],
+          ),
+        ),
+      ),
+    );
   }
-
-  void _drawBlob(Canvas canvas, Size size, Paint paint, double relX, double relY, double radius, double offset, Color color) {
-    final double angle = (animationValue + offset) * 2 * pi;
-    final double x = size.width * relX + cos(angle) * 50;
-    final double y = size.height * relY + sin(angle) * 80;
-    
-    paint.color = color;
-    canvas.drawCircle(Offset(x, y), radius, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant LavaLampPainter oldDelegate) => 
-      oldDelegate.animationValue != animationValue || oldDelegate.baseColor != baseColor;
 }
-

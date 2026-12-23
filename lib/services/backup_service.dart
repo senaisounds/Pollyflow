@@ -33,15 +33,16 @@ class BackupService {
 
       final String jsonString = jsonEncode(backupData);
       final Directory tempDir = await getTemporaryDirectory();
-      final String fileName = 'polyflow_backup_${DateTime.now().millisecondsSinceEpoch}.json';
+      final String fileName =
+          'bubble_backup_${DateTime.now().millisecondsSinceEpoch}.json';
       final File backupFile = File('${tempDir.path}/$fileName');
 
       await backupFile.writeAsString(jsonString);
 
       await SharePlus.instance.share(
         ShareParams(
-          text: 'Keep this file safe to restore your Polyflow data later.',
-          subject: 'Polyflow Data Backup',
+          text: 'Keep this file safe to restore your Bubble data later.',
+          subject: 'Bubble Data Backup',
           files: [XFile(backupFile.path)],
         ),
       );

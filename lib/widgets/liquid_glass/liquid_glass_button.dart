@@ -100,6 +100,8 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton> {
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
           tint: accent,
           borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+          // Avoid nested blurs when buttons sit on glass surfaces.
+          enableBlur: false,
           child: content,
         );
       case LiquidGlassButtonStyle.ghost:

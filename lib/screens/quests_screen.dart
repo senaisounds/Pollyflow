@@ -29,22 +29,42 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
   DateTime _selectedDate = DateTime.now();
   late Timer _nowTimer;
-  DateTime _now = DateTime.now();
+  /// Isolated live clock — drives only the now-line + focus bar, not the
+  /// whole schedule tree every second.
+  final ValueNotifier<DateTime> _nowNotifier =
+      ValueNotifier<DateTime>(DateTime.now());
+  int _lastStructuralMinute = DateTime.now().minute;
+  int _lastStructuralHour = DateTime.now().hour;
   bool _isEditMode = false;
   String? _draggingBlockId;
   final ScrollController _scrollController = ScrollController();
   bool _didInitialScroll = false;
   int _lastRolloverNoticeCount = 0;
 
+  DateTime get _now => _nowNotifier.value;
+
   @override
   void initState() {
     super.initState();
     _nowTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(() => _now = DateTime.now());
+      // IndexedStack keeps this tab mounted; skip work while offstage.
+      if (!TickerMode.valuesOf(context).enabled) return;
+
+      final n = DateTime.now();
+      _nowNotifier.value = n;
+
       // Soft rollover check every ~30s
-      if (_now.second == 0 || _now.second == 30) {
+      if (n.second == 0 || n.second == 30) {
         _runRollover();
+      }
+
+      // Hour labels / isActive / isPast only need minute-level refreshes.
+      if (n.minute != _lastStructuralMinute ||
+          n.hour != _lastStructuralHour) {
+        _lastStructuralMinute = n.minute;
+        _lastStructuralHour = n.hour;
+        setState(() {});
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -58,6 +78,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
   @override
   void dispose() {
     _nowTimer.cancel();
+    _nowNotifier.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -205,7 +226,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                   HapticService.light();
                   setState(() => _isEditMode = v);
                 },
-                activeColor: LiquidGlassTokens.accent,
+                activeThumbColor: LiquidGlassTokens.accent,
               ),
             ],
           ),
@@ -262,48 +283,58 @@ class _QuestsScreenState extends State<QuestsScreen> {
                         b.startTime.day == _selectedDate.day &&
                         !b.isDismissed)
                     .toList();
-                TimeBlock? active;
-                if (_isSelectedToday) {
-                  for (final b in blocks) {
-                    if (b.contains(_now) && !b.isCompleted) {
-                      active = b;
-                      break;
-                    }
-                  }
-                }
-                final current = active;
-                final project = current != null
-                    ? hiveService.projectsBox.get(current.projectId)
-                    : null;
 
-                return ActiveBoxFocusBar(
-                  activeBlock: current,
-                  now: _now,
-                  projectColor: project != null ? Color(project.colorValue) : null,
-                  projectEmoji: project?.emoji,
-                  onJumpToNow: () {
-                    HapticService.selection();
-                    if (!_isSelectedToday) {
-                      setState(() => _selectedDate = DateTime(
-                            _now.year,
-                            _now.month,
-                            _now.day,
-                          ));
+                return ValueListenableBuilder<DateTime>(
+                  valueListenable: _nowNotifier,
+                  builder: (context, now, _) {
+                    TimeBlock? active;
+                    final isToday = _selectedDate.year == now.year &&
+                        _selectedDate.month == now.month &&
+                        _selectedDate.day == now.day;
+                    if (isToday) {
+                      for (final b in blocks) {
+                        if (b.contains(now) && !b.isCompleted) {
+                          active = b;
+                          break;
+                        }
+                      }
                     }
-                    WidgetsBinding.instance
-                        .addPostFrameCallback((_) => _jumpToNow());
+                    final current = active;
+                    final project = current != null
+                        ? hiveService.projectsBox.get(current.projectId)
+                        : null;
+
+                    return ActiveBoxFocusBar(
+                      activeBlock: current,
+                      now: now,
+                      projectColor:
+                          project != null ? Color(project.colorValue) : null,
+                      projectEmoji: project?.emoji,
+                      onJumpToNow: () {
+                        HapticService.selection();
+                        if (!_isSelectedToday) {
+                          setState(() => _selectedDate = DateTime(
+                                now.year,
+                                now.month,
+                                now.day,
+                              ));
+                        }
+                        WidgetsBinding.instance
+                            .addPostFrameCallback((_) => _jumpToNow());
+                      },
+                      onComplete: current == null
+                          ? null
+                          : () {
+                              HapticService.success();
+                              hiveService.updateTimeBlock(
+                                current.copyWith(isCompleted: true),
+                              );
+                            },
+                      onOpen: current == null
+                          ? null
+                          : () => _showEditBlockDialog(current),
+                    );
                   },
-                  onComplete: current == null
-                      ? null
-                      : () {
-                          HapticService.success();
-                          hiveService.updateTimeBlock(
-                            current.copyWith(isCompleted: true),
-                          );
-                        },
-                  onOpen: current == null
-                      ? null
-                      : () => _showEditBlockDialog(current),
                 );
               },
             ),
@@ -372,6 +403,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               tint: isSelected ? LiquidGlassTokens.accent : Colors.white,
               blurSigma: 12,
+              enableBlur: false,
               border: Border.all(
                 color: isSelected
                     ? LiquidGlassTokens.accent.withValues(alpha: 0.7)
@@ -457,7 +489,21 @@ class _QuestsScreenState extends State<QuestsScreen> {
             }),
           ),
           if (_isSelectedToday)
-            NowTimeIndicator(now: _now, hourHeight: _hourHeight),
+            ValueListenableBuilder<DateTime>(
+              valueListenable: _nowNotifier,
+              builder: (context, now, _) {
+                // Positioned must be a direct Stack child.
+                return Positioned(
+                  top: NowTimeIndicator.topFor(now, _hourHeight),
+                  left: 50,
+                  right: 0,
+                  child: NowTimeIndicator(
+                    now: now,
+                    hourHeight: _hourHeight,
+                  ),
+                );
+              },
+            ),
           ...blocks.map((block) => _positionedBlock(block)),
         ],
       ),

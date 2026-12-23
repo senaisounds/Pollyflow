@@ -3,30 +3,31 @@ import 'package:intl/intl.dart';
 import '../../theme/liquid_glass_tokens.dart';
 
 /// Live red current-time line with dot + clock badge for the DayView timeline.
+///
+/// Does not wrap itself in [Positioned] — the parent [Stack] must place it so
+/// the 1s tick can rebuild only this leaf via [ValueListenableBuilder].
 class NowTimeIndicator extends StatelessWidget {
   final DateTime now;
   final double hourHeight;
-  final double leftInset;
 
   const NowTimeIndicator({
     super.key,
     required this.now,
     required this.hourHeight,
-    this.leftInset = 50,
   });
+
+  /// Vertical offset within a 24h timeline of [hourHeight] per hour.
+  static double topFor(DateTime now, double hourHeight) =>
+      (now.hour * hourHeight) +
+      (now.minute / 60.0 * hourHeight) +
+      (now.second / 3600.0 * hourHeight);
 
   @override
   Widget build(BuildContext context) {
-    final top =
-        (now.hour * hourHeight) + (now.minute / 60.0 * hourHeight) +
-            (now.second / 3600.0 * hourHeight);
     final clock = DateFormat('h:mm').format(now);
 
-    return Positioned(
-      top: top,
-      left: leftInset,
-      right: 0,
-      child: IgnorePointer(
+    return IgnorePointer(
+      child: RepaintBoundary(
         child: Stack(
           clipBehavior: Clip.none,
           children: [

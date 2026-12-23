@@ -173,7 +173,7 @@ class SettingsScreen extends StatelessWidget {
       scheme: 'mailto',
       path: 'feedback@polyflow.app',
       queryParameters: {
-        'subject': 'Polyflow Feedback (Beta)',
+        'subject': 'Bubble Feedback (Beta)',
       },
     );
 

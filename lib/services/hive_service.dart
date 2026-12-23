@@ -453,7 +453,7 @@ class HiveService {
     final defaultProjects = [
       Project(
         id: 'tutorial_1',
-        name: 'Welcome to Polyflow! 🚀',
+        name: 'Welcome to Bubble! 🚀',
         description: 'This is your first bubble. Tap it to see how tasks work!',
         tags: ['Tutorial'],
         status: ProjectStatus.active,

@@ -94,7 +94,7 @@ void main() async {
       return;
     }
 
-    runApp(PolyflowApp(isFirebaseConfigured: isFirebaseConfigured));
+    runApp(BubbleApp(isFirebaseConfigured: isFirebaseConfigured));
   }, (error, stack) {
     // Catch async errors from the zone
     debugPrint('Caught by runZonedGuarded: $error');
@@ -105,9 +105,9 @@ void main() async {
   });
 }
 
-class PolyflowApp extends StatelessWidget {
+class BubbleApp extends StatelessWidget {
   final bool isFirebaseConfigured;
-  const PolyflowApp({super.key, required this.isFirebaseConfigured});
+  const BubbleApp({super.key, required this.isFirebaseConfigured});
 
   @override
   Widget build(BuildContext context) {
@@ -157,18 +157,28 @@ class PolyflowApp extends StatelessWidget {
 
             return MaterialApp(
               scaffoldMessengerKey: ErrorService.scaffoldMessengerKey,
-              title: 'Polyflow',
+              title: 'Bubble',
               debugShowCheckedModeBanner: false,
               themeMode: ThemeMode.dark,
+              // On web, skip Google Fonts network fetch on first paint — system
+              // Material fonts are instant; native keeps Poppins/Lexend.
               darkTheme: baseDarkTheme.copyWith(
-                textTheme: useDyslexicFont 
-                    ? GoogleFonts.lexendTextTheme(baseDarkTheme.textTheme)
-                    : GoogleFonts.poppinsTextTheme(baseDarkTheme.textTheme),
+                textTheme: useDyslexicFont
+                    ? (kIsWeb
+                        ? baseDarkTheme.textTheme
+                        : GoogleFonts.lexendTextTheme(baseDarkTheme.textTheme))
+                    : (kIsWeb
+                        ? baseDarkTheme.textTheme
+                        : GoogleFonts.poppinsTextTheme(baseDarkTheme.textTheme)),
               ),
               theme: baseLightTheme.copyWith(
                 textTheme: useDyslexicFont
-                    ? GoogleFonts.lexendTextTheme(baseLightTheme.textTheme)
-                    : GoogleFonts.poppinsTextTheme(baseLightTheme.textTheme),
+                    ? (kIsWeb
+                        ? baseLightTheme.textTheme
+                        : GoogleFonts.lexendTextTheme(baseLightTheme.textTheme))
+                    : (kIsWeb
+                        ? baseLightTheme.textTheme
+                        : GoogleFonts.poppinsTextTheme(baseLightTheme.textTheme)),
               ),
               home: AuthWrapper(isFirebaseConfigured: isFirebaseConfigured),
             );

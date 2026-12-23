@@ -1,26 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:polyflow/theme/liquid_glass_tokens.dart';
+import 'package:polyflow/widgets/brand_logo.dart';
 import 'package:polyflow/widgets/liquid_glass/liquid_glass_card.dart';
 
 void main() {
-  testWidgets('Liquid glass theme tokens and card smoke test', (tester) async {
+  testWidgets('LiquidGlassCard renders branded content', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: LiquidGlassTokens.voidBlack,
-        ),
-        home: const Scaffold(
+      const MaterialApp(
+        home: Scaffold(
+          backgroundColor: LiquidGlassTokens.voidBlack,
           body: LiquidGlassCard(
-            child: Text('Pollyflow'),
+            child: Text('Bubble'),
           ),
         ),
       ),
     );
+    expect(find.text('Bubble'), findsOneWidget);
+  });
 
-    expect(find.byType(MaterialApp), findsOneWidget);
-    expect(find.text('Pollyflow'), findsOneWidget);
-    expect(LiquidGlassTokens.nowLine, isNot(equals(LiquidGlassTokens.accent)));
+  testWidgets('BrandLogo shows Bubble wordmark', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: BrandLogo(size: 40),
+        ),
+      ),
+    );
+    expect(find.text('Bubble'), findsOneWidget);
   });
 }

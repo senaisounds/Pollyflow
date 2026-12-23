@@ -1,7 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
-/// Design tokens for Pollyflow's Apple Liquid Glass language.
+/// Design tokens for Bubble's Apple Liquid Glass language.
 /// Calm, tactile, ADHD-friendly — no purple glow defaults.
 class LiquidGlassTokens {
   LiquidGlassTokens._();

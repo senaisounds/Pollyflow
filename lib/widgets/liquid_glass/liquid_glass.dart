@@ -1,4 +1,4 @@
-/// Pollyflow Liquid Glass design system barrel.
+/// Bubble Liquid Glass design system barrel.
 library;
 
 export 'liquid_glass_surface.dart';

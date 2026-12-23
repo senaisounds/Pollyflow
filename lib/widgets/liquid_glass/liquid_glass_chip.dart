@@ -33,6 +33,8 @@ class LiquidGlassChip extends StatelessWidget {
         padding: padding,
         tint: selected ? accent : Colors.white,
         blurSigma: 12,
+        // Chips are dense and often inside scrollables — skip BackdropFilter.
+        enableBlur: false,
         showSpecular: selected,
         border: Border.all(
           color: selected

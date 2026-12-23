@@ -37,6 +37,8 @@ class ActiveBoxFocusBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         tint: projectColor ?? LiquidGlassTokens.accent,
+        // Single sticky bar — real blur is fine and reads as premium glass.
+        enableBlur: true,
         onTap: onOpen,
         child: Row(
           children: [

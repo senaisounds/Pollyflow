@@ -79,20 +79,21 @@ class _MainScreenState extends State<MainScreen> {
               ),
             ),
           ),
-          // Push tab content above the floating glass nav.
+          // Keep tabs mounted for instant switching; TickerMode pauses
+          // off-tab animations (home lava wash, gravity, etc.).
           MediaQuery(
             data: media.copyWith(
               padding: media.padding.copyWith(bottom: bottomInset),
             ),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 400),
-              transitionBuilder: (Widget child, Animation<double> animation) {
-                return FadeTransition(opacity: animation, child: child);
-              },
-              child: KeyedSubtree(
-                key: ValueKey(_selectedIndex),
-                child: _screens[_selectedIndex],
-              ),
+            child: IndexedStack(
+              index: _selectedIndex,
+              children: [
+                for (var i = 0; i < _screens.length; i++)
+                  TickerMode(
+                    enabled: i == _selectedIndex,
+                    child: _screens[i],
+                  ),
+              ],
             ),
           ),
         ],

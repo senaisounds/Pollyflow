@@ -16,6 +16,38 @@ void main() {
     expect(find.text('Glass'), findsOneWidget);
   });
 
+  testWidgets('LiquidGlassSurface lightweight mode skips BackdropFilter',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: LiquidGlassSurface(
+            enableBlur: false,
+            child: Text('Lite'),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Lite'), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsNothing);
+  });
+
+  testWidgets('LiquidGlassSurface blur mode uses BackdropFilter',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: LiquidGlassSurface(
+            enableBlur: true,
+            child: Text('Blur'),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Blur'), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
   testWidgets('LiquidGlassChip shows label', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../services/haptic_service.dart';
 import '../../theme/liquid_glass_tokens.dart';
@@ -35,7 +36,10 @@ class LiquidGlassNavBar extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusXl),
         child: BackdropFilter(
-          filter: LiquidGlassTokens.blurStrong,
+          // Soften blur on web — BackdropFilter is especially costly there.
+          filter: kIsWeb
+              ? LiquidGlassTokens.blur
+              : LiquidGlassTokens.blurStrong,
           child: Container(
             height: 68,
             decoration: BoxDecoration(

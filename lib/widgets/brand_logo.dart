@@ -110,7 +110,7 @@ class BrandLogo extends StatelessWidget {
               colors: [Colors.white, Colors.white70],
             ).createShader(bounds),
             child: Text(
-              'Polyflow',
+              'Bubble',
               style: TextStyle(
                 fontSize: size * 0.6,
                 fontWeight: FontWeight.w900,
